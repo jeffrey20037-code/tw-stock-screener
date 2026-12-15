@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>台股技術分析與智慧篩選看盤室</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1a2234;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --hero-grad: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+      --up: #ef5350;
+      --down: #26a69a;
+    }
+    html[data-theme="indigo"] {
+      --bg: #080c1d;
+      --surface: #111834;
+      --surface-2: #192347;
+      --border: #253466;
+      --text: #eef2ff;
+      --muted: #a5b4fc;
+      --accent: #818cf8;
+      --accent-hover: #a5b4fc;
+      --hero-grad: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #ea580c;
+      --accent-hover: #f97316;
+      --hero-grad: linear-gradient(135deg, #f97316 0%, #e11d48 100%);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { width: 100%; padding: 12px 18px 28px; }
+    .hero {
+      background: var(--hero-grad);
+      border-radius: 14px;
+      padding: 14px 20px;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    }
+    .hero h1 { margin: 0; font-size: 21px; font-weight: 800; }
+    .hero-sub { font-size: 12.5px; opacity: 0.92; margin-top: 3px; }
+    .hero-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pill-btn {
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(0,0,0,0.22);
+      color: #fff;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: #fff; color: #111827; border-color: #fff; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .panel-toggle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      user-select: none;
+    }
+    .controls-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .controls-body.collapsed { display: none; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .chip-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #111827;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    input[type="text"], input[type="password"], select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="password"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      color: #111827;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Layouts */
+    .workspace { display: grid; gap: 12px; }
+    .workspace.layout-split { grid-template-columns: minmax(340px, 37%) 1fr; align-items: start; }
+    .workspace.layout-top { grid-template-columns: 1fr; }
+    .workspace.layout-tab { grid-template-columns: 1fr; }
+
+    .left-col, .right-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: auto;
+      max-height: 460px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 700;
+      z-index: 2;
+      cursor: pointer;
+    }
+    tr.stock-row { cursor: pointer; }
+    tr.stock-row:hover { background: rgba(245, 158, 11, 0.10); }
+    tr.stock-row.selected { background: rgba(245, 158, 11, 0.22); }
+    .up { color: var(--up); font-weight: 700; }
+    .down { color: var(--down); font-weight: 700; }
+    .score-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 12px;
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--accent);
+    }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 15px;
+    }
+    .info-title { font-size: 18px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .info-meta { font-size: 13px; color: var(--muted); line-height: 1.7; margin-top: 5px; }
+    .info-meta b { color: var(--text); }
+    .wl-tag {
+      background: var(--accent);
+      color: #111827;
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      position: relative;
+    }
+    .chart-card:fullscreen, .chart-card:-webkit-full-screen, .chart-card.fs-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      background: var(--bg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .fs-close-btn {
+      display: none;
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 100001;
+    }
+    .chart-card:fullscreen .fs-close-btn,
+    .chart-card.fs-fallback .fs-close-btn { display: inline-block; }
+
+    .ai-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 15px;
+    }
+    .ai-content { font-size: 13.5px; line-height: 1.7; color: var(--text); }
+    .ai-content h3 { margin: 0 0 8px 0; font-size: 15px; color: var(--accent); }
+    .ai-content ul { padding-left: 18px; margin: 6px 0; }
+    .ai-content li { margin-bottom: 4px; }
+
+    .tab-bar { display: none; gap: 6px; margin-bottom: 10px; }
+    .tab-bar.show { display: flex; }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #111827; border-color: var(--accent); }
+
+    .mob-legend {
+      display: none;
+      font-size: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 4px 2px 6px;
+    }
+    .hidden { display: none !important; }
+
+    @media (max-width: 820px) {
+      .app { padding: 8px 8px 24px; }
+      .hero { padding: 12px 14px; }
+      .hero h1 { font-size: 17px; }
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .kpi-card { padding: 7px 9px; }
+      .kpi-val { font-size: 17px; }
+      .workspace.layout-split { grid-template-columns: 1fr; }
+      .desktop-only { display: none !important; }
+      .mob-legend { display: flex; }
+      .table-wrap { max-height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hero">
+      <div>
+        <h1>台股技術分析與智慧篩選看盤室</h1>
+        <div class="hero-sub" id="heroSub">載入資料中...</div>
+      </div>
+      <div class="hero-controls">
+        <button class="pill-btn desktop-only active" data-layout="split" onclick="setLayout('split')">左右雙欄</button>
+        <button class="pill-btn desktop-only" data-layout="top" onclick="setLayout('top')">上下寬螢幕</button>
+        <button class="pill-btn desktop-only" data-layout="tab" onclick="setLayout('tab')">分頁專注</button>
+        <select id="themeSelect" onchange="setTheme(this.value)" aria-label="色彩主題">
+          <option value="dark">經典暗黑</option>
+          <option value="indigo">科技靛藍</option>
+          <option value="light">晨光亮色</option>
+        </select>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card"><div class="kpi-label">符合清單檔數</div><div class="kpi-val" id="kpiTotal">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">均線多頭排列</div><div class="kpi-val" style="color:#f59e0b" id="kpiMa">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">MACD 多頭</div><div class="kpi-val" style="color:#38bdf8" id="kpiMacd">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">向上跳空未補</div><div class="kpi-val" style="color:#ef4444" id="kpiGap">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">站上 POC 支撐</div><div class="kpi-val" style="color:#10b981" id="kpiPoc">-</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-toggle" onclick="toggleControls()">
+        <span>篩選條件、自選股與 Gemini AI 設定</span>
+        <span id="controlsArrow">收合 ▲</span>
+      </div>
+      <div class="controls-body" id="controlsBody">
+        <div class="row">
+          <div class="chip-group" id="scopeChips">
+            <span class="chip active" data-scope="all">全市場</span>
+            <span class="chip" data-scope="watchlist">⭐ 我的自選股</span>
+            <span class="chip" data-scope="TWSE">僅上市</span>
+            <span class="chip" data-scope="TPEx">僅上櫃</span>
+            <span class="chip" data-scope="top200">熱門前 200</span>
+            <span class="chip" data-scope="top500">熱門前 500</span>
+          </div>
+        </div>
+        <div class="row">
+          <input type="text" id="searchInput" placeholder="搜尋代號或名稱（如 2330、台積電）" style="flex:1;min-width:180px" oninput="applyFilters()" />
+          <label style="font-size:13px;color:var(--muted)">最低評分: <b id="minScoreVal">0</b>
+            <input type="range" id="minScore" min="0" max="100" step="5" value="0" oninput="document.getElementById('minScoreVal').textContent=this.value;applyFilters()" />
+          </label>
+          <div class="chip-group" id="signalChips">
+            <span class="chip" data-sig="ma_bull">均線多頭</span>
+            <span class="chip" data-sig="macd_bull">MACD多頭</span>
+            <span class="chip" data-sig="has_gap">向上跳空未補</span>
+            <span class="chip" data-sig="above_poc">站上POC</span>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" onclick="toggleCurrentWatchlist()">⭐ 加入／移出目前標的</button>
+          <input type="text" id="wlBatchInput" placeholder="批次代號（空白或逗號隔開，如 2330 2317 8299）" style="flex:1;min-width:200px" />
+          <button class="btn" onclick="batchWatchlist(true)">批次加入</button>
+          <button class="btn" onclick="batchWatchlist(false)">批次移出</button>
+        </div>
+        <div id="wlStatus" style="font-size:12.5px;color:var(--muted)"></div>
+        <div class="row">
+          <select id="geminiModel" aria-label="Gemini 模型">
+            <option value="gemini-4-neon">gemini-4-neon (最新預設)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (快速)</option>
+            <option value="gemini-4-carbon">gemini-4-carbon (深度推理)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (高CP值)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (極速)</option>
+          </select>
+          <input type="password" id="geminiKey" placeholder="貼上你的 Gemini API Key（僅存於本機瀏覽器）" style="flex:1;min-width:220px" onchange="localStorage.setItem('tw_gemini_key', this.value.trim())" />
+          <a href="https://aistudio.google.com/apikey" target="_blank" style="font-size:12px;color:var(--accent)">取得 API Key</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="padding:9px 14px">
+      <div class="row" style="justify-content:space-between">
+        <div class="chip-group" id="layerChips">
+          <span class="chip active" data-layer="ma">均線(5/10/20/60)</span>
+          <span class="chip" data-layer="bb">布林通道</span>
+          <span class="chip active" data-layer="vp">量價分佈(POC)</span>
+          <span class="chip active" data-layer="gap">跳空缺口</span>
+          <span class="chip active" data-layer="vol">成交量</span>
+          <span class="chip active" data-layer="macd">MACD</span>
+          <span class="chip" data-layer="kd">KD(9,3,3)</span>
+          <span class="chip" data-layer="rsi">RSI(6/14)</span>
+        </div>
+        <div class="chip-group" id="rangeChips">
+          <span class="chip" data-bars="20">20日</span>
+          <span class="chip" data-bars="60">60日</span>
+          <span class="chip active" data-bars="120">120日</span>
+          <span class="chip" data-bars="240">240日</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁切換列（分頁模式或手機自動顯示） -->
+    <div class="tab-bar" id="tabBar">
+      <button class="tab-btn active" data-tab="list" onclick="setActiveTab('list')">選股清單</button>
+      <button class="tab-btn" data-tab="chart" onclick="setActiveTab('chart')">個股線圖</button>
+      <button class="tab-btn" data-tab="ai" onclick="setActiveTab('ai')">🤖 AI 解析</button>
+    </div>
+
+    <main class="workspace layout-split" id="workspace">
+      <div class="left-col" id="leftCol">
+        <div class="table-wrap" id="tableBox">
+          <table>
+            <thead>
+              <tr>
+                <th onclick="sortBy('code')">代號</th>
+                <th>名稱</th>
+                <th onclick="sortBy('close')">收盤</th>
+                <th onclick="sortBy('chg_pct')">漲跌%</th>
+                <th class="full-col" onclick="sortBy('avg_vol5')">5日均量</th>
+                <th onclick="sortBy('score')">評分</th>
+                <th class="full-col">POC</th>
+                <th class="full-col" onclick="sortBy('dist_poc')">距POC%</th>
+                <th>訊號標籤</th>
+              </tr>
+            </thead>
+            <tbody id="stockTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="ai-card" id="aiCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+            <strong style="font-size:14px">🤖 Gemini AI 技術面解析報告</strong>
+            <button class="btn btn-primary" id="aiBtn" onclick="runGeminiAnalysis()">🤖 AI 解析目前 K 線</button>
+          </div>
+          <div class="ai-content" id="aiOutput">點選任一檔股票後，按上方「🤖 AI 解析目前 K 線」即可由 Gemini 根據近 20 日 K 線、均線、布林通道、MACD、KD、RSI 與 120 日量價分佈（POC）即時產出深度技術分析。</div>
+        </div>
+      </div>
+
+      <div class="right-col" id="rightCol">
+        <div class="info-card" id="infoCard">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <select id="stockSelect" style="flex:1;min-width:180px" onchange="selectStock(this.value)"></select>
+            <button class="btn btn-primary" id="aiBtnTop" onclick="runGeminiAnalysis()">🤖 AI 解析 K 線</button>
+            <button class="btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
+          </div>
+          <div class="info-title" id="infoTitle">請選擇標的</div>
+          <div class="info-meta" id="infoMeta"></div>
+        </div>
+
+        <div class="chart-card" id="chartCard">
+          <button class="btn btn-primary fs-close-btn" onclick="toggleFullscreen()">✕ 關閉全螢幕</button>
+          <div class="mob-legend">
+            <span style="color:#ffa726">● MA5</span>
+            <span style="color:#26c6da">● MA10</span>
+            <span style="color:#42a5f5">● MA20</span>
+            <span style="color:#ab47bc">● MA60</span>
+            <span style="color:#ec4899">-- 布林</span>
+            <span style="color:#ff9800">-- POC</span>
+          </div>
+          <div id="plotlyChart" style="width:100%"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      allStocks: [],
+      filtered: [],
+      meta: {},
+      selectedCode: "",
+      chartCache: {},
+      scope: "all",
+      signals: new Set(),
+      layers: new Set(["ma", "vp", "gap", "vol", "macd"]),
+      bars: window.innerWidth <= 820 ? 60 : 120,
+      layout: localStorage.getItem("tw_layout") || "split",
+      theme: localStorage.getItem("tw_theme") || "dark",
+      activeTab: "list",
+      sortKey: "score",
+      sortAsc: false,
+      watchlist: JSON.parse(localStorage.getItem("tw_watchlist") || "[]"),
+    };
+
+    const isMobile = () => window.innerWidth <= 820;
+
+    function initUI() {
+      setTheme(state.theme);
+      document.getElementById("themeSelect").value = state.theme;
+      const savedKey = localStorage.getItem("tw_gemini_key") || "";
+      if (savedKey) document.getElementById("geminiKey").value = savedKey;
+
+      // Sync default range chip
+      document.querySelectorAll("#rangeChips .chip").forEach(el => {
+        el.classList.toggle("active", Number(el.dataset.bars) === state.bars);
+        el.onclick = () => {
+          state.bars = Number(el.dataset.bars);
+          document.querySelectorAll("#rangeChips .chip").forEach(c => c.classList.toggle("active", c === el));
+          if (state.selectedCode) renderChart(state.selectedCode);
+        };
+      });
+
+      document.querySelectorAll("#scopeChips .chip").forEach(el => {
+        el.onclick = () => {
+          state.scope = el.dataset.scope;
+          document.querySelectorAll("#scopeChips .chip").forEach(c => c.classList.toggle("active", c === el));
+          applyFilters();
+        };
+      });
+
+      document.querySelectorAll("#signalChips .chip").forEach(el => {
+        el.onclick = () => {
+          const k = el.dataset.sig;
+          if (state.signals.has(k)) state.signals.delete(k); else state.signals.add(k);
+          el.classList.toggle("active", state.signals.has(k));
+          applyFilters();
+        };
+      });
+
+      document.querySelectorAll("#layerChips .chip").forEach(el => {
+        el.onclick = () => {
+          const k = el.dataset.layer;
+          if (state.layers.has(k)) state.layers.delete(k); else state.layers.add(k);
+          el.classList.toggle("active", state.layers.has(k));
+          if (state.selectedCode) renderChart(state.selectedCode);
+        };
+      });
+
+      if (isMobile()) {
+        document.getElementById("controlsBody").classList.add("collapsed");
+        document.getElementById("controlsArrow").textContent = "展開 ▼";
+      }
+      setLayout(state.layout);
+      window.addEventListener("resize", () => {
+        updateLayoutVisibility();
+        const gd = document.getElementById("plotlyChart");
+        if (gd && gd.data && window.Plotly) Plotly.Plots.resize(gd);
+      });
+    }
+
+    function setTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("tw_theme", theme);
+      if (state.selectedCode) renderChart(state.selectedCode);
+    }
+
+    function setLayout(layout) {
+      state.layout = layout;
+      localStorage.setItem("tw_layout", layout);
+      document.querySelectorAll(".hero-controls .pill-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.layout === layout);
+      });
+      updateLayoutVisibility();
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll("#tabBar .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      updateLayoutVisibility();
+      if (tab === "chart" && state.selectedCode) {
+        setTimeout(() => renderChart(state.selectedCode), 60);
+      }
+    }
+
+    function updateLayoutVisibility() {
+      const ws = document.getElementById("workspace");
+      const tabBar = document.getElementById("tabBar");
+      const tableBox = document.getElementById("tableBox");
+      const aiCard = document.getElementById("aiCard");
+      const rightCol = document.getElementById("rightCol");
+      const leftCol = document.getElementById("leftCol");
+      const useTabs = isMobile() || state.layout === "tab";
+
+      ws.className = "workspace " + (useTabs ? "layout-tab" : (state.layout === "top" ? "layout-top" : "layout-split"));
+      tabBar.classList.toggle("show", useTabs);
+
+      if (useTabs) {
+        leftCol.classList.toggle("hidden", state.activeTab === "chart");
+        tableBox.classList.toggle("hidden", state.activeTab !== "list");
+        aiCard.classList.toggle("hidden", state.activeTab !== "ai");
+        rightCol.classList.toggle("hidden", state.activeTab !== "chart");
+      } else {
+        leftCol.classList.remove("hidden");
+        tableBox.classList.remove("hidden");
+        aiCard.classList.remove("hidden");
+        rightCol.classList.remove("hidden");
+      }
+
+      const hideFull = !useTabs && state.layout === "split";
+      document.querySelectorAll(".full-col").forEach(el => {
+        el.style.display = (hideFull || isMobile()) ? "none" : "";
+      });
+    }
+
+    function toggleControls() {
+      const body = document.getElementById("controlsBody");
+      const arrow = document.getElementById("controlsArrow");
+      const collapsed = body.classList.toggle("collapsed");
+      arrow.textContent = collapsed ? "展開 ▼" : "收合 ▲";
+    }
+
+    function saveWatchlist() {
+      state.watchlist = [...new Set(state.watchlist.map(c => String(c).trim().toUpperCase()).filter(Boolean))];
+      localStorage.setItem("tw_watchlist", JSON.stringify(state.watchlist));
+      renderWatchlistStatus();
+    }
+
+    function renderWatchlistStatus() {
+      const el = document.getElementById("wlStatus");
+      if (!state.watchlist.length) {
+        el.textContent = "⭐ 尚未加入自選股（儲存在本機瀏覽器，刷新頁面不會消失）。";
+        return;
+      }
+      const mapByCode = Object.fromEntries(state.allStocks.map(s => [s.code, s.name]));
+      const names = state.watchlist.map(c => mapByCode[c] ? `${c} ${mapByCode[c]}` : c);
+      el.textContent = `⭐ 我的自選股（${state.watchlist.length} 檔）：` + names.join("、");
+    }
+
+    function toggleCurrentWatchlist() {
+      if (!state.selectedCode) return;
+      const idx = state.watchlist.indexOf(state.selectedCode);
+      if (idx >= 0) state.watchlist.splice(idx, 1);
+      else state.watchlist.push(state.selectedCode);
+      saveWatchlist();
+      renderInfoCard(state.allStocks.find(s => s.code === state.selectedCode));
+      if (state.scope === "watchlist") applyFilters();
+    }
+
+    function batchWatchlist(isAdd) {
+      const input = document.getElementById("wlBatchInput");
+      const codes = (input.value || "").match(/[0-9A-Za-z]{4,6}/g) || [];
+      if (!codes.length) return;
+      const upper = codes.map(c => c.toUpperCase());
+      if (isAdd) state.watchlist.push(...upper);
+      else state.watchlist = state.watchlist.filter(c => !upper.includes(c));
+      input.value = "";
+      saveWatchlist();
+      renderInfoCard(state.allStocks.find(s => s.code === state.selectedCode));
+      if (state.scope === "watchlist") applyFilters();
+    }
+
+    function sortBy(key) {
+      if (state.sortKey === key) state.sortAsc = !state.sortAsc;
+      else { state.sortKey = key; state.sortAsc = false; }
+      applyFilters();
+    }
+
+    function applyFilters() {
+      let arr = [...state.allStocks];
+      if (state.scope === "watchlist") {
+        const wlSet = new Set(state.watchlist);
+        arr = arr.filter(s => wlSet.has(s.code));
+      } else if (state.scope === "TWSE" || state.scope === "TPEx") {
+        arr = arr.filter(s => s.market === state.scope);
+      } else if (state.scope === "top200" || state.scope === "top500") {
+        const lim = state.scope === "top200" ? 200 : 500;
+        arr = arr.sort((a, b) => b.avg_vol5 - a.avg_vol5).slice(0, lim);
+      }
+
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      if (q) arr = arr.filter(s => s.code.toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
+      const minScore = Number(document.getElementById("minScore").value || 0);
+      arr = arr.filter(s => s.score >= minScore);
+      state.signals.forEach(sig => { arr = arr.filter(s => Boolean(s[sig])); });
+
+      arr.sort((a, b) => {
+        const va = a[state.sortKey] ?? 0, vb = b[state.sortKey] ?? 0;
+        if (typeof va === "string") return state.sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return state.sortAsc ? va - vb : vb - va;
+      });
+
+      state.filtered = arr;
+      renderKPI(arr);
+      renderTable(arr);
+      renderDropdown(arr);
+
+      if (arr.length && !arr.some(s => s.code === state.selectedCode)) {
+        selectStock(arr[0].code, false);
+      }
+    }
+
+    function renderKPI(arr) {
+      document.getElementById("kpiTotal").textContent = arr.length;
+      document.getElementById("kpiMa").textContent = arr.filter(s => s.ma_bull).length;
+      document.getElementById("kpiMacd").textContent = arr.filter(s => s.macd_bull).length;
+      document.getElementById("kpiGap").textContent = arr.filter(s => s.has_gap).length;
+      document.getElementById("kpiPoc").textContent = arr.filter(s => s.above_poc).length;
+    }
+
+    function renderTable(arr) {
+      const tbody = document.getElementById("stockTbody");
+      const wlSet = new Set(state.watchlist);
+      const hideFull = (!isMobile() && state.layout === "split") || isMobile();
+      const disp = hideFull ? 'style="display:none"' : "";
+      tbody.innerHTML = arr.slice(0, 300).map(s => {
+        const cls = s.chg_pct >= 0 ? "up" : "down";
+        const star = wlSet.has(s.code) ? "⭐ " : "";
+        const sel = s.code === state.selectedCode ? " selected" : "";
+        return `<tr class="stock-row${sel}" onclick="selectStock('${s.code}', true)">
+          <td><b>${star}${s.code}</b></td>
+          <td>${s.name || ""}</td>
+          <td>${s.close}</td>
+          <td class="${cls}">${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%</td>
+          <td class="full-col" ${disp}>${s.avg_vol5.toLocaleString()}</td>
+          <td><span class="score-badge">${s.score}</span></td>
+          <td class="full-col" ${disp}>${s.poc}</td>
+          <td class="full-col" ${disp}>${s.dist_poc > 0 ? "+" : ""}${s.dist_poc}%</td>
+          <td style="font-size:12px;color:var(--muted)">${s.tags || ""}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderDropdown(arr) {
+      const sel = document.getElementById("stockSelect");
+      sel.innerHTML = arr.slice(0, 300).map(s =>
+        `<option value="${s.code}" ${s.code === state.selectedCode ? "selected" : ""}>${s.code} ${s.name} (${s.ticker})</option>`
+      ).join("");
+    }
+
+    function renderInfoCard(s) {
+      if (!s) return;
+      const cls = s.chg_pct >= 0 ? "up" : "down";
+      const wlBadge = state.watchlist.includes(s.code) ? '<span class="wl-tag">⭐ 自選股</span>' : "";
+      const gapText = s.has_gap ? `${s.gap_date} (+${s.gap_pct}%)` : "無";
+      document.getElementById("infoTitle").innerHTML =
+        `${s.ticker} ${s.name} ${wlBadge} <span class="${cls}">${s.close} (${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%)</span> <span class="score-badge">評分 ${s.score}</span>`;
+      document.getElementById("infoMeta").innerHTML =
+        `<b>訊號：</b>${s.tags || "（無特定多頭訊號）"}<br>` +
+        `<b>量價(120日)：</b>POC <b>${s.poc}</b>（距 ${s.dist_poc > 0 ? "+" : ""}${s.dist_poc}%）｜VAL ${s.val} ~ VAH ${s.vah}<br>` +
+        `<b>跳空未補：</b>${gapText}｜<b>KD：</b>K9 ${s.k9} / D9 ${s.d9}｜<b>RSI14：</b>${s.rsi14 ?? "-"}｜<b>5日均量：</b>${s.avg_vol5.toLocaleString()} 張`;
+    }
+
+    async function selectStock(code, switchMobileTab = false) {
+      state.selectedCode = code;
+      const s = state.allStocks.find(x => x.code === code);
+      renderInfoCard(s);
+      document.getElementById("stockSelect").value = code;
+      renderTable(state.filtered);
+      if (switchMobileTab && (isMobile() || state.layout === "tab")) {
+        setActiveTab("chart");
+      } else {
+        await renderChart(code);
+      }
+    }
+
+    async function loadChartData(code) {
+      if (state.chartCache[code]) return state.chartCache[code];
+      const resp = await fetch(`./data/charts/${code}.json?t=${Date.now()}`);
+      if (!resp.ok) throw new Error(`無法載入 ${code} 線圖資料`);
+      const data = await resp.json();
+      state.chartCache[code] = data;
+      return data;
+    }
+
+    async function renderChart(code) {
+      const container = document.getElementById("plotlyChart");
+      try {
+        const d = await loadChartData(code);
+        const s = state.allStocks.find(x => x.code === code) || {};
+        const n = d.dates.length;
+        const start = Math.max(0, n - state.bars);
+        const sl = arr => (arr ? arr.slice(start) : []);
+
+        const dates = sl(d.dates), open = sl(d.open), high = sl(d.high), low = sl(d.low), close = sl(d.close), vol = sl(d.vol);
+        const mobile = isMobile();
+        const isDark = state.theme !== "light";
+        const subcharts = [];
+        if (state.layers.has("vol")) subcharts.push({ key: "vol", title: "成交量 (張)" });
+        if (state.layers.has("macd")) subcharts.push({ key: "macd", title: "MACD" });
+        if (state.layers.has("kd")) subcharts.push({ key: "kd", title: "KD (9,3,3)" });
+        if (state.layers.has("rsi")) subcharts.push({ key: "rsi", title: "RSI (6/14)" });
+
+        const nSub = subcharts.length;
+        const totalRows = 1 + nSub;
+        const gap = mobile ? 0.05 : 0.04;
+        const subH = nSub ? Math.min(0.18, 0.44 / nSub) : 0;
+        const mainH = 1.0 - nSub * subH - nSub * gap;
+
+        const domains = [];
+        let cursor = 1.0;
+        domains.push([Math.max(0.25, cursor - mainH), cursor]);
+        cursor -= mainH + gap;
+        for (let i = 0; i < nSub; i++) {
+          const top = Math.max(0.02, cursor);
+          const bot = Math.max(0, top - subH);
+          domains.push([bot, top]);
+          cursor = bot - gap;
+        }
+
+        const traces = [
+          {
+            type: "candlestick",
+            x: dates, open, high, low, close,
+            increasing: { line: { color: "#ef5350" }, fillcolor: "#ef5350" },
+            decreasing: { line: { color: "#26a69a" }, fillcolor: "#26a69a" },
+            name: "K線", xaxis: "x", yaxis: "y",
+          },
+        ];
+
+        if (state.layers.has("ma")) {
+          [["ma5", "MA5", "#ffa726"], ["ma10", "MA10", "#26c6da"], ["ma20", "MA20", "#42a5f5"], ["ma60", "MA60", "#ab47bc"]].forEach(([k, nm, col]) => {
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d[k]), line: { color: col, width: 1.4 }, name: nm, xaxis: "x", yaxis: "y" });
+          });
+        }
+
+        if (state.layers.has("bb")) {
+          traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.bb_up), line: { color: "rgba(236,72,153,0.85)", width: 1.2, dash: "dash" }, name: "布林上軌", xaxis: "x", yaxis: "y" });
+          traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.bb_low), line: { color: "rgba(236,72,153,0.85)", width: 1.2, dash: "dash" }, fill: "tonexty", fillcolor: "rgba(236,72,153,0.08)", name: "布林下軌", xaxis: "x", yaxis: "y" });
+          traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.bb_mid), line: { color: "rgba(244,114,182,0.75)", width: 1.1, dash: "dot" }, name: "布林中軌", xaxis: "x", yaxis: "y" });
+        }
+
+        const shapes = [];
+        const annotations = [];
+        if (state.layers.has("gap") && d.gaps) {
+          d.gaps.forEach(g => {
+            if (g.date >= dates[0]) {
+              shapes.push({
+                type: "rect", xref: "x", yref: "y",
+                x0: g.date, x1: dates[dates.length - 1], y0: g.gap_low, y1: g.gap_high,
+                fillcolor: "rgba(255,213,79,0.26)", line: { color: "rgba(255,193,7,0.9)", width: 1, dash: "dot" },
+              });
+            }
+          });
+        }
+
+        const showVp = state.layers.has("vp") && d.vp && d.vp.levels && d.vp.levels.length;
+        const maxVp = showVp ? Math.max(...d.vp.volumes, 1) : 1;
+        if (showVp) {
+          traces.push({
+            type: "bar", orientation: "h", y: d.vp.levels, x: d.vp.volumes,
+            marker: { color: isDark ? "rgba(56,189,248,0.28)" : "rgba(37,99,235,0.22)" },
+            name: "量價分佈", xaxis: "x9", yaxis: "y",
+            hovertemplate: "價位 %{y:.2f}<br>量 %{x:,.0f} 張<extra></extra>",
+          });
+          shapes.push({ type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: d.vp.poc, y1: d.vp.poc, line: { color: "#ff9800", width: 1.6, dash: "dash" } });
+          shapes.push({ type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: d.vp.vah, y1: d.vp.vah, line: { color: "rgba(148,163,184,0.6)", width: 1, dash: "dot" } });
+          shapes.push({ type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: d.vp.val, y1: d.vp.val, line: { color: "rgba(148,163,184,0.6)", width: 1, dash: "dot" } });
+          annotations.push({ xref: "paper", yref: "y", x: 0.01, y: d.vp.poc, text: `POC ${d.vp.poc}`, showarrow: false, yshift: 10, font: { size: 11, color: "#ff9800" } });
+        }
+
+        const layout = {
+          height: (mobile ? 470 : 660) + Math.max(0, nSub - 2) * (mobile ? 105 : 130),
+          paper_bgcolor: "rgba(0,0,0,0)",
+          plot_bgcolor: "rgba(0,0,0,0)",
+          font: { color: isDark ? "#e5e7eb" : "#1e293b", size: mobile ? 11 : 12 },
+          dragmode: mobile ? false : "zoom",
+          hovermode: mobile ? "closest" : "x",
+          showlegend: !mobile,
+          legend: { orientation: "h", y: 1.03, x: 1, xanchor: "right" },
+          margin: { l: mobile ? 42 : 52, r: mobile ? 10 : 30, t: mobile ? 16 : 42, b: 28 },
+          shapes,
+          annotations,
+          xaxis: {
+            type: "category",
+            nticks: mobile ? 5 : 10,
+            rangeslider: { visible: false },
+            fixedrange: mobile,
+            gridcolor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.08)",
+            showspikes: !mobile,
+          },
+          yaxis: {
+            domain: domains[0],
+            fixedrange: mobile,
+            gridcolor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.08)",
+            showspikes: !mobile,
+          },
+        };
+        if (showVp) {
+          layout.xaxis9 = { overlaying: "x", side: "top", range: [maxVp * 4.2, 0], showgrid: false, showticklabels: false, fixedrange: true };
+        }
+
+        subcharts.forEach((sc, idx) => {
+          const yName = `y${idx + 2}`;
+          const yKey = `yaxis${idx + 2}`;
+          layout[yKey] = {
+            domain: domains[idx + 1],
+            fixedrange: mobile,
+            gridcolor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.08)",
+            title: { text: mobile ? "" : sc.title, font: { size: 11 } },
+          };
+          if (sc.key === "vol") {
+            const colors = close.map((c, i) => (c >= open[i] ? "#ef5350" : "#26a69a"));
+            traces.push({ type: "bar", x: dates, y: vol, marker: { color: colors }, name: "成交量", showlegend: false, xaxis: "x", yaxis: yName });
+          } else if (sc.key === "macd") {
+            const osc = sl(d.osc);
+            traces.push({ type: "bar", x: dates, y: osc, marker: { color: osc.map(v => (v >= 0 ? "#ef5350" : "#26a69a")) }, name: "OSC", xaxis: "x", yaxis: yName });
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.dif), line: { color: "#42a5f5", width: 1.3 }, name: "DIF", xaxis: "x", yaxis: yName });
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.dea), line: { color: "#ffa726", width: 1.3 }, name: "DEA", xaxis: "x", yaxis: yName });
+          } else if (sc.key === "kd") {
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.k9), line: { color: "#f59e0b", width: 1.4 }, name: "K9", xaxis: "x", yaxis: yName });
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.d9), line: { color: "#38bdf8", width: 1.4 }, name: "D9", xaxis: "x", yaxis: yName });
+            layout[yKey].range = [0, 100];
+          } else if (sc.key === "rsi") {
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.rsi6), line: { color: "#e879f9", width: 1.3 }, name: "RSI6", xaxis: "x", yaxis: yName });
+            traces.push({ type: "scatter", mode: "lines", x: dates, y: sl(d.rsi14), line: { color: "#34d399", width: 1.3 }, name: "RSI14", xaxis: "x", yaxis: yName });
+            layout[yKey].range = [0, 100];
+          }
+        });
+
+        Plotly.newPlot(container, traces, layout, { responsive: true, displayModeBar: !mobile });
+      } catch (err) {
+        container.innerHTML = `<div style="padding:30px;color:var(--muted)">線圖載入失敗：${err.message}</div>`;
+      }
+    }
+
+    function toggleFullscreen() {
+      const card = document.getElementById("chartCard");
+      const gd = document.getElementById("plotlyChart");
+      const resize = (isFs) => setTimeout(() => {
+        if (gd && gd.data && window.Plotly) {
+          Plotly.relayout(gd, { height: isFs ? Math.max(window.innerHeight - 60, 480) : (isMobile() ? 470 : 660) });
+          Plotly.Plots.resize(gd);
+        }
+      }, 160);
+
+      if (document.fullscreenElement === card) {
+        document.exitFullscreen();
+      } else if (card.classList.contains("fs-fallback")) {
+        card.classList.remove("fs-fallback");
+        resize(false);
+      } else if (card.requestFullscreen) {
+        card.requestFullscreen().then(() => resize(true)).catch(() => { card.classList.add("fs-fallback"); resize(true); });
+      } else {
+        card.classList.add("fs-fallback");
+        resize(true);
+      }
+    }
+    document.addEventListener("fullscreenchange", () => {
+      const card = document.getElementById("chartCard");
+      const gd = document.getElementById("plotlyChart");
+      const isFs = document.fullscreenElement === card;
+      setTimeout(() => {
+        if (gd && gd.data && window.Plotly) {
+          Plotly.relayout(gd, { height: isFs ? Math.max(window.innerHeight - 60, 480) : (isMobile() ? 470 : 660) });
+          Plotly.Plots.resize(gd);
+        }
+      }, 160);
+    });
+
+    async function runGeminiAnalysis() {
+      const outEl = document.getElementById("aiOutput");
+      const btn1 = document.getElementById("aiBtn");
+      const btn2 = document.getElementById("aiBtnTop");
+      if (!state.selectedCode) return;
+
+      const apiKey = (document.getElementById("geminiKey").value || localStorage.getItem("tw_gemini_key") || "").trim();
+      const model = document.getElementById("geminiModel").value;
+      if (!apiKey) {
+        outEl.innerHTML = "⚠️ 請先展開上方設定面板，貼上你的 <b>Gemini API Key</b>（僅存於本機瀏覽器）。";
+        if (isMobile() || state.layout === "tab") setActiveTab("ai");
+        return;
+      }
+
+      const s = state.allStocks.find(x => x.code === state.selectedCode);
+      btn1.disabled = btn2.disabled = true;
+      btn1.textContent = btn2.textContent = "⏳ AI 解析中...";
+      outEl.innerHTML = `<h3>⏳ 正在呼叫 ${model} 深度解析 ${s.code} ${s.name}...</h3><p>正在分析近 20 日 K 線、均線、布林通道、MACD、KD、RSI 與 120 日量價分佈（POC），請稍候...</p>`;
+      if (isMobile() || state.layout === "tab") setActiveTab("ai");
+
+      try {
+        const d = await loadChartData(state.selectedCode);
+        const n = d.dates.length;
+        const rows = [];
+        for (let i = Math.max(0, n - 20); i < n; i++) {
+          rows.push(`${d.dates[i]} | O:${d.open[i]} H:${d.high[i]} L:${d.low[i]} C:${d.close[i]} | 量:${d.vol[i]}張 | MA5:${d.ma5[i]} MA10:${d.ma10[i]} MA20:${d.ma20[i]} MA60:${d.ma60[i]} | OSC:${d.osc[i]}`);
+        }
+        const prompt =
+          `你是一位專業台股技術分析師，請用繁體中文針對以下真實行情數據進行結構化 K 線解析（450~650字）：\n\n` +
+          `【標的】${s.code} ${s.name}（${s.market}）收盤 ${s.close} (${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%)｜今日量 ${s.vol_lots} 張｜5日均量 ${s.avg_vol5} 張\n` +
+          `【均線與布林】MA5=${s.ma5}、MA10=${s.ma10}、MA20=${s.ma20}、MA60=${s.ma60}（月線乖離 ${s.bias20}%）｜布林上軌=${s.bb_up} 中軌=${s.bb_mid} 下軌=${s.bb_low}\n` +
+          `【動能指標】MACD DIF=${s.macd_dif} OSC=${s.macd_osc}｜KD(9,3,3) K9=${s.k9} D9=${s.d9}｜RSI6=${s.rsi6} RSI14=${s.rsi14}\n` +
+          `【120日量價分佈】POC=${s.poc}（距POC ${s.dist_poc}%）｜VAL=${s.val} ~ VAH=${s.vah}｜向上跳空未補=${s.has_gap ? `${s.gap_date} (+${s.gap_pct}%)` : "無"}\n\n` +
+          `【近20日K線】\n${rows.join("\n")}\n\n` +
+          `請依 5 段精簡分析：1.整體趨勢與均線/布林結構 2.近20日K線型態與量價 3.明確第一/二支撐與壓力價位 4.MACD/KD/RSI動能與風險 5.綜合觀察重點，文末附免責聲明。`;
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json?.error?.message || `HTTP ${resp.status}`);
+        const md = json?.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "（未回傳分析內容）";
+        const rendered = window.marked ? marked.parse(md) : md.replace(/\n/g, "<br>");
+        outEl.innerHTML = `<h3>🤖 Gemini (${model}) 技術面解析 — ${s.code} ${s.name}</h3>${rendered}`;
+      } catch (err) {
+        outEl.innerHTML = `<p style="color:#ef5350">❌ Gemini AI 呼叫失敗：${err.message}</p>`;
+      } finally {
+        btn1.disabled = btn2.disabled = false;
+        btn1.textContent = "🤖 AI 解析目前 K 線";
+        btn2.textContent = "🤖 AI 解析 K 線";
+      }
+    }
+
+    async function boot() {
+      initUI();
+      try {
+        const resp = await fetch(`./data/summary.json?t=${Date.now()}`);
+        if (!resp.ok) throw new Error("尚未產生盤後資料，請先執行 GitHub Actions 排程");
+        const data = await resp.json();
+        state.meta = data;
+        state.allStocks = data.stocks || [];
+        const demoNote = data.is_demo ? "（範例展示資料 — 請於 GitHub Actions 執行一次即時更新）" : "";
+        document.getElementById("heroSub").textContent =
+          `交易日：${data.trade_date || "-"}｜已載入 ${data.total_loaded} 檔（達均量 ${data.total_qualified} 檔）｜更新時間：${data.updated_at} ${demoNote}`;
+        renderWatchlistStatus();
+        applyFilters();
+      } catch (err) {
+        document.getElementById("heroSub").textContent = `資料載入失敗：${err.message}`;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", boot);
+  </script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+name: Daily TW Stock Screener Update
+
+on:
+  schedule:
+    # 台灣時間週一至週五 14:35 (UTC 06:35) 自動執行盤後更新
+    - cron: "35 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      min_avg_vol_lots:
+        description: "最小 5 日均量（張）"
+        required: false
+        default: "300"
+
+permissions:
+  contents: write
+
+jobs:
+  update-stock-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch TW stocks & compute technical indicators
+        env:
+          MIN_AVG_VOL_LOTS: ${{ github.event.inputs.min_avg_vol_lots || '300' }}
+        run: python scripts/update_data.py
+
+      - name: Commit & push updated static data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --staged --quiet; then
+            echo "No data changes to commit."
+          else
+            git commit -m "chore: daily TW stock data update ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi
