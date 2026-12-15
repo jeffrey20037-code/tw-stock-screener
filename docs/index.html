@@ -361,9 +361,11 @@
         </div>
         <div class="row">
           <button class="btn btn-primary" onclick="toggleCurrentWatchlist()">⭐ 加入／移出目前標的</button>
-          <input type="text" id="wlBatchInput" placeholder="批次代號（空白或逗號隔開，如 2330 2317 8299）" style="flex:1;min-width:200px" />
+          <input type="text" id="wlBatchInput" placeholder="批次代號（空白或逗號隔開，如 2330 2317 8299）" style="flex:1;min-width:180px" />
           <button class="btn" onclick="batchWatchlist(true)">批次加入</button>
           <button class="btn" onclick="batchWatchlist(false)">批次移出</button>
+          <button class="btn btn-primary" id="ghSaveWlBtn" onclick="saveWatchlistToGitHub()">☁️ 存到 GitHub</button>
+          <button class="btn" onclick="loadWatchlistFromGitHub(true)">🔄 從 GitHub 載入</button>
         </div>
         <div id="wlStatus" style="font-size:12.5px;color:var(--muted)"></div>
         <div class="row">
@@ -374,8 +376,12 @@
             <option value="gemini-3.8-flash">gemini-3.8-flash (高CP值)</option>
             <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (極速)</option>
           </select>
-          <input type="password" id="geminiKey" placeholder="貼上你的 Gemini API Key（僅存於本機瀏覽器）" style="flex:1;min-width:220px" onchange="localStorage.setItem('tw_gemini_key', this.value.trim())" />
-          <a href="https://aistudio.google.com/apikey" target="_blank" style="font-size:12px;color:var(--accent)">取得 API Key</a>
+          <input type="password" id="geminiKey" placeholder="貼上你的 Gemini API Key（僅存於本機瀏覽器）" style="flex:1;min-width:200px" onchange="localStorage.setItem('tw_gemini_key', this.value.trim())" />
+          <a href="https://aistudio.google.com/apikey" target="_blank" style="font-size:12px;color:var(--accent)">取得 Gemini Key</a>
+        </div>
+        <div class="row">
+          <input type="password" id="githubToken" placeholder="GitHub Token（選填：填入後點「☁️ 存到 GitHub」即可跨裝置雲端同步自選股）" style="flex:1;min-width:220px" onchange="localStorage.setItem('tw_github_token', this.value.trim())" />
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="font-size:12px;color:var(--accent)">建立單倉庫 Token (Contents: Read & Write)</a>
         </div>
       </div>
     </section>
@@ -491,6 +497,8 @@
       document.getElementById("themeSelect").value = state.theme;
       const savedKey = localStorage.getItem("tw_gemini_key") || "";
       if (savedKey) document.getElementById("geminiKey").value = savedKey;
+      const savedGh = localStorage.getItem("tw_github_token") || "";
+      if (savedGh) document.getElementById("githubToken").value = savedGh;
 
       // Sync default range chip
       document.querySelectorAll("#rangeChips .chip").forEach(el => {
@@ -617,6 +625,79 @@
       const mapByCode = Object.fromEntries(state.allStocks.map(s => [s.code, s.name]));
       const names = state.watchlist.map(c => mapByCode[c] ? `${c} ${mapByCode[c]}` : c);
       el.textContent = `⭐ 我的自選股（${state.watchlist.length} 檔）：` + names.join("、");
+    }
+
+    const GH_REPO = "jeffrey20037-code/tw-stock-screener";
+    const GH_WL_PATH = "docs/data/watchlist.json";
+
+    async function loadWatchlistFromGitHub(forceReplace = false) {
+      const el = document.getElementById("wlStatus");
+      try {
+        const resp = await fetch(`./data/watchlist.json?t=${Date.now()}`);
+        if (!resp.ok) return;
+        const cloud = await resp.json();
+        if (!Array.isArray(cloud)) return;
+        const cleanCloud = [...new Set(cloud.map(c => String(c).trim().toUpperCase()).filter(Boolean))];
+        if (forceReplace || !state.watchlist.length) {
+          state.watchlist = cleanCloud;
+          saveWatchlist();
+          applyFilters();
+        } else if (cleanCloud.length) {
+          state.watchlist = [...new Set([...cleanCloud, ...state.watchlist])];
+          saveWatchlist();
+        }
+        if (forceReplace) {
+          el.textContent = `✅ 已從 GitHub 載入 ${cleanCloud.length} 檔自選股！` + (cleanCloud.length ? " " + cleanCloud.join("、") : "");
+        }
+      } catch (err) {
+        if (forceReplace) el.textContent = `❌ 從 GitHub 載入失敗：${err.message}`;
+      }
+    }
+
+    async function saveWatchlistToGitHub() {
+      const el = document.getElementById("wlStatus");
+      const btn = document.getElementById("ghSaveWlBtn");
+      const token = (document.getElementById("githubToken").value || localStorage.getItem("tw_github_token") || "").trim();
+      if (!token) {
+        el.innerHTML = '⚠️ 請先在下方貼上你的 <b>GitHub Token</b>（只需開放本倉庫 Contents: Read and write 權限），或直接前往 <a href="https://github.com/jeffrey20037-code/tw-stock-screener/edit/main/docs/data/watchlist.json" target="_blank" style="color:var(--accent)">GitHub 線上編輯 watchlist.json</a>。';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "⏳ 儲存中...";
+      try {
+        const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/${GH_WL_PATH}`;
+        const headers = {
+          "Authorization": `Bearer ${token}`,
+          "Accept": "application/vnd.github+json",
+          "Content-Type": "application/json",
+        };
+        let sha = undefined;
+        const getResp = await fetch(apiUrl, { headers });
+        if (getResp.ok) {
+          const info = await getResp.json();
+          sha = info.sha;
+        }
+        const jsonStr = JSON.stringify(state.watchlist, null, 2) + "\n";
+        const contentB64 = btoa(unescape(encodeURIComponent(jsonStr)));
+        const putResp = await fetch(apiUrl, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            message: `chore: update watchlist (${state.watchlist.length} stocks)`,
+            content: contentB64,
+            branch: "main",
+            ...(sha ? { sha } : {}),
+          }),
+        });
+        const resJson = await putResp.json();
+        if (!putResp.ok) throw new Error(resJson?.message || `HTTP ${putResp.status}`);
+        el.textContent = `✅ 已成功儲存 ${state.watchlist.length} 檔自選股到 GitHub！（約 30 秒後所有裝置重新整理即可同步）`;
+      } catch (err) {
+        el.textContent = `❌ 儲存到 GitHub 失敗：${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "☁️ 存到 GitHub";
+      }
     }
 
     function toggleCurrentWatchlist() {
@@ -1006,6 +1087,7 @@
         const demoNote = data.is_demo ? "（範例展示資料 — 請於 GitHub Actions 執行一次即時更新）" : "";
         document.getElementById("heroSub").textContent =
           `交易日：${data.trade_date || "-"}｜已載入 ${data.total_loaded} 檔（達均量 ${data.total_qualified} 檔）｜更新時間：${data.updated_at} ${demoNote}`;
+        await loadWatchlistFromGitHub(false);
         renderWatchlistStatus();
         applyFilters();
       } catch (err) {

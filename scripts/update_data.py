@@ -265,7 +265,13 @@ def _round_list(series: pd.Series, digits: int = 2) -> list[float | None]:
     return [None if pd.isna(v) else round(float(v), digits) for v in series]
 
 
-def analyze_stock(df: pd.DataFrame, meta: dict[str, str], ticker: str, min_avg_vol_lots: float) -> tuple[dict[str, Any], dict[str, Any]] | None:
+def analyze_stock(
+    df: pd.DataFrame,
+    meta: dict[str, str],
+    ticker: str,
+    min_avg_vol_lots: float,
+    watchlist_codes: set[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
     work = df.sort_index().copy()
     for col in ("Open", "High", "Low", "Close", "Volume"):
         work[col] = pd.to_numeric(work[col], errors="coerce")
@@ -309,7 +315,8 @@ def analyze_stock(df: pd.DataFrame, meta: dict[str, str], ticker: str, min_avg_v
 
     last, prev = work.iloc[-1], work.iloc[-2]
     avg_vol_5 = float(last["Vol_MA5_Lots"])
-    if avg_vol_5 < min_avg_vol_lots:
+    code_check = meta.get("code", ticker.split(".")[0])
+    if avg_vol_5 < min_avg_vol_lots and code_check not in (watchlist_codes or set()):
         return None
 
     close_v, prev_c = float(last["Close"]), float(prev["Close"])
@@ -494,9 +501,25 @@ def main() -> None:
     for old_f in CHARTS_DIR.glob("*.json"):
         old_f.unlink(missing_ok=True)
 
+    watchlist_codes: set[str] = set()
+    wl_path = DATA_DIR / "watchlist.json"
+    if wl_path.exists():
+        try:
+            loaded_wl = json.loads(wl_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_wl, list):
+                watchlist_codes = {str(c).strip().upper() for c in loaded_wl if str(c).strip()}
+        except Exception:
+            watchlist_codes = set()
+
     for ticker, df in stock_map.items():
         try:
-            res = analyze_stock(df, meta_map.get(ticker, {}), ticker, min_avg_vol_lots=min_vol)
+            res = analyze_stock(
+                df,
+                meta_map.get(ticker, {}),
+                ticker,
+                min_avg_vol_lots=min_vol,
+                watchlist_codes=watchlist_codes,
+            )
         except Exception:
             continue
         if res is None:
