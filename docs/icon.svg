@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#ef4444"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="url(#accent)" stroke-width="10" opacity="0.85"/>
+  <!-- Candlesticks (Taiwan red-up / green-down) -->
+  <line x1="128" y1="210" x2="128" y2="380" stroke="#26a69a" stroke-width="14" stroke-linecap="round"/>
+  <rect x="104" y="250" width="48" height="90" rx="8" fill="#26a69a"/>
+  <line x1="214" y1="170" x2="214" y2="355" stroke="#ef5350" stroke-width="14" stroke-linecap="round"/>
+  <rect x="190" y="205" width="48" height="110" rx="8" fill="#ef5350"/>
+  <line x1="300" y1="150" x2="300" y2="310" stroke="#ef5350" stroke-width="14" stroke-linecap="round"/>
+  <rect x="276" y="180" width="48" height="95" rx="8" fill="#ef5350"/>
+  <line x1="386" y1="98" x2="386" y2="275" stroke="#ef5350" stroke-width="14" stroke-linecap="round"/>
+  <rect x="362" y="130" width="48" height="115" rx="8" fill="#ef5350"/>
+  <!-- Rising MA curve -->
+  <path d="M 96 365 Q 210 315, 296 245 T 420 128" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/>
+</svg>

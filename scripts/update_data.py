@@ -131,6 +131,116 @@ def fetch_tw_universe() -> tuple[list[str], dict[str, dict[str, str]]]:
     return tickers, meta_map
 
 
+def fetch_daily_institutional_chips() -> tuple[str, dict[str, dict[str, int]]]:
+    """抓取證交所（TWSE T86）與櫃買中心（TPEx）當日三大法人買賣超（單位：張）。
+
+    回傳: (trade_date_iso, {code: {"f": 外資張數, "t": 投信張數, "d": 自營商張數}})
+    """
+    chips: dict[str, dict[str, int]] = {}
+    trade_date = ""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+    }
+
+    # 1. 上市 TWSE T86
+    try:
+        r = requests.get(
+            "https://www.twse.com.tw/rwd/zh/fund/T86?response=json&selectType=ALLBUT0999",
+            headers=headers,
+            timeout=25,
+        )
+        r.raise_for_status()
+        j = r.json()
+        raw_date = str(j.get("date", "")).strip()
+        if len(raw_date) == 8 and raw_date.isdigit():
+            trade_date = f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}"
+        fields = [str(f).strip() for f in j.get("fields", [])]
+        rows = j.get("data", [])
+
+        def _find_idx(keywords: tuple[str, ...]) -> int:
+            for idx, name in enumerate(fields):
+                if all(k in name for k in keywords):
+                    return idx
+            return -1
+
+        idx_code = 0
+        idx_f = _find_idx(("外陸資", "買賣超"))
+        if idx_f < 0:
+            idx_f = _find_idx(("外資", "買賣超"))
+        idx_t = _find_idx(("投信", "買賣超"))
+        idx_d = _find_idx(("自營商", "買賣超"))
+        for row in rows:
+            if not row or len(row) <= max(idx_code, idx_f, idx_t, idx_d):
+                continue
+            code = str(row[idx_code]).strip()
+            if not COMMON_STOCK_RE.match(code):
+                continue
+            f_lots = int(round(_parse_int(row[idx_f]) / 1000.0)) if idx_f >= 0 else 0
+            t_lots = int(round(_parse_int(row[idx_t]) / 1000.0)) if idx_t >= 0 else 0
+            d_lots = int(round(_parse_int(row[idx_d]) / 1000.0)) if idx_d >= 0 else 0
+            chips[code] = {"f": f_lots, "t": t_lots, "d": d_lots}
+        print(f"[INFO] TWSE T86 chips loaded: {len(chips)} stocks (date={trade_date})")
+    except Exception as e:
+        print(f"[WARN] TWSE T86 chips failed: {e}")
+
+    # 2. 上櫃 TPEx tpex_3insti_daily_trading
+    tpex_count = 0
+    try:
+        r = requests.get(
+            "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading",
+            headers={**headers, "Referer": "https://www.tpex.org.tw/"},
+            timeout=25,
+        )
+        r.raise_for_status()
+        for item in r.json():
+            code = str(item.get("SecuritiesCompanyCode", "")).strip()
+            if not COMMON_STOCK_RE.match(code):
+                continue
+            if not trade_date:
+                roc = str(item.get("Date", "")).strip()
+                if len(roc) == 7 and roc.isdigit():
+                    yr = int(roc[:3]) + 1911
+                    trade_date = f"{yr}-{roc[3:5]}-{roc[5:7]}"
+
+            def _pick_net(keys: tuple[str, ...]) -> int:
+                for k_name, v in item.items():
+                    kl = k_name.strip().lower().replace(" ", "")
+                    if all(sub in kl for sub in keys):
+                        return int(round(_parse_int(v) / 1000.0))
+                return 0
+
+            f_lots = _pick_net(("foreign", "diff")) or _pick_net(("foreign", "net"))
+            t_lots = _pick_net(("trust", "diff")) or _pick_net(("trust", "net"))
+            d_lots = _pick_net(("dealer", "diff")) or _pick_net(("dealer", "net"))
+            chips[code] = {"f": f_lots, "t": t_lots, "d": d_lots}
+            tpex_count += 1
+        print(f"[INFO] TPEx chips loaded: {tpex_count} stocks")
+    except Exception as e:
+        print(f"[WARN] TPEx chips failed: {e}")
+
+    return trade_date, chips
+
+
+def update_chips_history(trade_date: str, daily_chips: dict[str, dict[str, int]], keep_days: int = 90) -> dict[str, dict[str, dict[str, int]]]:
+    """將每日三大法人買賣超累積寫入 docs/data/chips_history.json（保留近 90 個交易日）。"""
+    hist_path = DATA_DIR / "chips_history.json"
+    history: dict[str, dict[str, dict[str, int]]] = {}
+    if hist_path.exists():
+        try:
+            history = json.loads(hist_path.read_text(encoding="utf-8"))
+        except Exception:
+            history = {}
+
+    if trade_date and daily_chips:
+        history[trade_date] = daily_chips
+        sorted_dates = sorted(history.keys())[-keep_days:]
+        history = {d: history[d] for d in sorted_dates}
+        hist_path.write_text(json.dumps(history, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"[INFO] chips_history.json updated ({len(history)} trading days)")
+    return history
+
+
 def download_prices(tickers: list[str], chunk_size: int = 50) -> dict[str, pd.DataFrame]:
     stock_map: dict[str, pd.DataFrame] = {}
     total_batches = (len(tickers) + chunk_size - 1) // chunk_size
@@ -489,8 +599,11 @@ def main() -> None:
     if args.demo:
         stock_map, meta_map = generate_demo_dataset()
         min_vol = 0.0
+        chips_history: dict[str, dict[str, dict[str, int]]] = {}
     else:
         tickers, meta_map = fetch_tw_universe()
+        chip_date, daily_chips = fetch_daily_institutional_chips()
+        chips_history = update_chips_history(chip_date, daily_chips, keep_days=90)
         stock_map = download_prices(tickers)
         min_vol = args.min_vol
 
@@ -525,10 +638,24 @@ def main() -> None:
         if res is None:
             continue
         summary, chart = res
+        code_s = summary["code"]
+        f_arr, t_arr, d_arr = [], [], []
+        for dt_str in chart["dates"]:
+            rec = chips_history.get(dt_str, {}).get(code_s)
+            f_arr.append(rec["f"] if rec else None)
+            t_arr.append(rec["t"] if rec else None)
+            d_arr.append(rec["d"] if rec else None)
+        chart["foreign"] = f_arr
+        chart["trust"] = t_arr
+        chart["dealer"] = d_arr
+        summary["foreign"] = next((v for v in reversed(f_arr) if v is not None), None)
+        summary["trust"] = next((v for v in reversed(t_arr) if v is not None), None)
+        summary["dealer"] = next((v for v in reversed(d_arr) if v is not None), None)
+
         summaries.append(summary)
         if chart["dates"] and chart["dates"][-1] > latest_trade_date:
             latest_trade_date = chart["dates"][-1]
-        (CHARTS_DIR / f"{summary['code']}.json").write_text(
+        (CHARTS_DIR / f"{code_s}.json").write_text(
             json.dumps(chart, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
         )

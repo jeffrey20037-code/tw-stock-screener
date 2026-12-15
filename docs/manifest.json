@@ -1,0 +1,19 @@
+{
+  "name": "台股籌碼技術K線看盤室",
+  "short_name": "台股K線",
+  "description": "免開 Colab、秒開的台股全市場技術分析、三大法人籌碼與 Gemini AI 看盤 App",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
