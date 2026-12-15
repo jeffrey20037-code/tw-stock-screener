@@ -305,6 +305,16 @@
   </style>
 </head>
 <body>
+  <div id="lockOverlay">
+    <div class="lock-card">
+      <h2>🔒 台股看盤室</h2>
+      <p>請輸入看盤專用密碼以解鎖</p>
+      <input id="lockInput" class="lock-input" type="password" inputmode="numeric" placeholder="••••" autocomplete="off" onkeydown="if(event.key==='Enter')verifyPasscode()" />
+      <button class="btn btn-primary" style="width:100%;padding:10px;font-size:15px" onclick="verifyPasscode()">🔓 解鎖進入</button>
+      <div id="lockErr" class="lock-err"></div>
+    </div>
+  </div>
+
   <div class="app">
     <header class="hero">
       <div>
@@ -320,6 +330,7 @@
           <option value="indigo">科技靛藍</option>
           <option value="light">晨光亮色</option>
         </select>
+        <button class="pill-btn" onclick="lockSite()">🔒 鎖定</button>
       </div>
     </header>
 
@@ -1095,7 +1106,54 @@
       }
     }
 
-    window.addEventListener("DOMContentLoaded", boot);
+    const LOCK_SALT = "tw-stock-lock::";
+    const LOCK_HASH = "5f3df1cb2173a6f80d9ab9bdb878543d16ad705e92da4e566555d1009bede31f";
+    let _booted = false;
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function unlockAndStart() {
+      document.getElementById("lockOverlay").style.display = "none";
+      if (!_booted) {
+        _booted = true;
+        boot();
+      }
+    }
+
+    async function verifyPasscode() {
+      const inp = document.getElementById("lockInput");
+      const err = document.getElementById("lockErr");
+      const val = (inp.value || "").trim();
+      if (!val) { err.textContent = "請輸入密碼"; return; }
+      const h = await sha256Hex(LOCK_SALT + val);
+      if (h === LOCK_HASH) {
+        localStorage.setItem("tw_unlocked_hash", LOCK_HASH);
+        err.textContent = "";
+        inp.value = "";
+        unlockAndStart();
+      } else {
+        err.textContent = "❌ 密碼錯誤，請再試一次";
+        inp.value = "";
+        inp.focus();
+      }
+    }
+
+    function lockSite() {
+      localStorage.removeItem("tw_unlocked_hash");
+      document.getElementById("lockOverlay").style.display = "flex";
+      document.getElementById("lockInput").focus();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (localStorage.getItem("tw_unlocked_hash") === LOCK_HASH) {
+        unlockAndStart();
+      } else {
+        document.getElementById("lockInput").focus();
+      }
+    });
   </script>
 </body>
 </html>
