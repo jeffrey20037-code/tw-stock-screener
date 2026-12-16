@@ -158,18 +158,18 @@ def fetch_daily_institutional_chips() -> tuple[str, dict[str, dict[str, int]]]:
         fields = [str(f).strip() for f in j.get("fields", [])]
         rows = j.get("data", [])
 
-        def _find_idx(keywords: tuple[str, ...]) -> int:
+        def _find_idx(keywords: tuple[str, ...], exclude: tuple[str, ...] = ()) -> int:
             for idx, name in enumerate(fields):
-                if all(k in name for k in keywords):
+                if all(k in name for k in keywords) and not any(ex in name for ex in exclude):
                     return idx
             return -1
 
         idx_code = 0
         idx_f = _find_idx(("外陸資", "買賣超"))
         if idx_f < 0:
-            idx_f = _find_idx(("外資", "買賣超"))
+            idx_f = _find_idx(("外資", "買賣超"), exclude=("自營商",))
         idx_t = _find_idx(("投信", "買賣超"))
-        idx_d = _find_idx(("自營商", "買賣超"))
+        idx_d = _find_idx(("自營商", "買賣超"), exclude=("外資", "外陸資", "自行買賣", "避險"))
         for row in rows:
             if not row or len(row) <= max(idx_code, idx_f, idx_t, idx_d):
                 continue

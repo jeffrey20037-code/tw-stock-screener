@@ -97,9 +97,98 @@
       border-top: 3px solid var(--accent);
       border-radius: 10px;
       padding: 8px 12px;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card.clickable { cursor: pointer; user-select: none; }
+    .kpi-card.clickable:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .kpi-card.kpi-active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+      background: var(--surface-2);
     }
     .kpi-label { font-size: 11.5px; color: var(--muted); }
     .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
+
+    /* Prominent Strategy Selector Bar (Desktop + Mobile) */
+    .strategy-panel {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(56, 189, 248, 0.06)), var(--surface);
+      border: 1.5px solid rgba(245, 158, 11, 0.45);
+      border-radius: 13px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+    }
+    .strategy-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 9px;
+    }
+    .strategy-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .strategy-actions { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .strategy-clear {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    [data-theme="light"] .strategy-clear { color: #b91c1c; background: rgba(239, 68, 68, 0.12); }
+    .strategy-clear:hover { background: #ef4444; color: #fff; }
+    .strategy-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .strat-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      transition: transform 0.1s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .strat-btn:hover { transform: translateY(-1px); }
+    .strat-cnt {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text);
+    }
+    /* Category color coding */
+    .strat-btn.cat-trend { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.10); }
+    .strat-btn.cat-trend.active { background: #f59e0b; border-color: #f59e0b; color: #111827; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35); }
+    .strat-btn.cat-break { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.10); }
+    .strat-btn.cat-break.active { background: #ef4444; border-color: #ef4444; color: #ffffff; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35); }
+    .strat-btn.cat-chip { border-color: rgba(168, 85, 247, 0.55); background: rgba(168, 85, 247, 0.11); }
+    .strat-btn.cat-chip.active { background: #9333ea; border-color: #9333ea; color: #ffffff; box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.38); }
+    .strat-btn.cat-value { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.10); }
+    .strat-btn.cat-value.active { background: #10b981; border-color: #10b981; color: #052e16; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35); }
+    .strat-btn.active .strat-cnt { background: rgba(0, 0, 0, 0.22); color: inherit; }
+    .strat-btn.active::before { content: "✓"; font-weight: 900; }
 
     .panel {
       background: var(--surface);
@@ -454,16 +543,46 @@
     </header>
 
     <section class="kpi-grid" id="kpiGrid">
-      <div class="kpi-card"><div class="kpi-label">符合清單檔數</div><div class="kpi-val" id="kpiTotal">-</div></div>
-      <div class="kpi-card"><div class="kpi-label">均線多頭排列</div><div class="kpi-val" style="color:#f59e0b" id="kpiMa">-</div></div>
-      <div class="kpi-card"><div class="kpi-label">MACD 多頭</div><div class="kpi-val" style="color:#38bdf8" id="kpiMacd">-</div></div>
-      <div class="kpi-card"><div class="kpi-label">向上跳空未補</div><div class="kpi-val" style="color:#ef4444" id="kpiGap">-</div></div>
-      <div class="kpi-card"><div class="kpi-label">站上 POC 支撐</div><div class="kpi-val" style="color:#10b981" id="kpiPoc">-</div></div>
+      <div class="kpi-card clickable" title="點此清除全部策略條件" onclick="clearAllStrategies()"><div class="kpi-label">符合清單檔數（點此重置）</div><div class="kpi-val" id="kpiTotal">-</div></div>
+      <div class="kpi-card clickable" data-kpi-sig="ma_bull" title="點此切換：均線多頭排列" onclick="toggleSignal('ma_bull')"><div class="kpi-label">均線多頭排列</div><div class="kpi-val" style="color:#f59e0b" id="kpiMa">-</div></div>
+      <div class="kpi-card clickable" data-kpi-sig="macd_bull" title="點此切換：MACD 多頭" onclick="toggleSignal('macd_bull')"><div class="kpi-label">MACD 多頭</div><div class="kpi-val" style="color:#38bdf8" id="kpiMacd">-</div></div>
+      <div class="kpi-card clickable" data-kpi-sig="has_gap" title="點此切換：向上跳空未補" onclick="toggleSignal('has_gap')"><div class="kpi-label">向上跳空未補</div><div class="kpi-val" style="color:#ef4444" id="kpiGap">-</div></div>
+      <div class="kpi-card clickable" data-kpi-sig="above_poc" title="點此切換：站上 POC 支撐" onclick="toggleSignal('above_poc')"><div class="kpi-label">站上 POC 支撐</div><div class="kpi-val" style="color:#10b981" id="kpiPoc">-</div></div>
+    </section>
+
+    <!-- 獨立常駐：超顯眼實戰選股策略列（電腦＋手機同步顯示） -->
+    <section class="strategy-panel" id="strategyPanel">
+      <div class="strategy-head">
+        <div class="strategy-title">🎯 實戰選股策略 <span style="font-size:11.5px;font-weight:500;color:var(--muted)">（可複選疊加）</span></div>
+        <div class="strategy-actions">
+          <span id="activeStratSummary">未套用策略（顯示全部）</span>
+          <button class="strategy-clear" id="clearStratBtn" style="display:none" onclick="clearAllStrategies()">✕ 清除全部</button>
+        </div>
+      </div>
+      <div class="strategy-grid" id="signalChips">
+        <!-- 趨勢與關鍵支撐 -->
+        <button type="button" class="strat-btn cat-trend" data-sig="ma_bull" title="收盤 > MA5 > MA10 > MA20 > MA60 多頭排列">📈 均線多頭 <span class="strat-cnt" data-cnt="ma_bull">-</span></button>
+        <button type="button" class="strat-btn cat-trend" data-sig="macd_bull" title="MACD 柱狀體大於 0 且動能偏多">📊 MACD多頭 <span class="strat-cnt" data-cnt="macd_bull">-</span></button>
+        <button type="button" class="strat-btn cat-trend" data-sig="has_gap" title="近 20 日出現向上跳空缺口且尚未回補">🚀 向上跳空未補 <span class="strat-cnt" data-cnt="has_gap">-</span></button>
+        <button type="button" class="strat-btn cat-trend" data-sig="above_poc" title="股價站上近 120 日最大成交量支撐區 (POC)">🧱 站上POC支撐 <span class="strat-cnt" data-cnt="above_poc">-</span></button>
+        <!-- 起漲與突破 -->
+        <button type="button" class="strat-btn cat-break" data-sig="macd_gc" title="MACD 柱狀體今日剛由負翻正（轉折第一天）">⚡ MACD剛金叉 <span class="strat-cnt" data-cnt="macd_gc">-</span></button>
+        <button type="button" class="strat-btn cat-break" data-sig="vol_surge" title="今日漲幅 ≥ 3% 且成交量 ≥ 5日均量 × 1.8 倍">🔥 爆量長紅起漲 <span class="strat-cnt" data-cnt="vol_surge">-</span></button>
+        <button type="button" class="strat-btn cat-break" data-sig="bb_break" title="收盤價強勢突破布林上軌 (BB_UP) 且收紅">🎯 突破布林上軌 <span class="strat-cnt" data-cnt="bb_break">-</span></button>
+        <button type="button" class="strat-btn cat-break" data-sig="vah_break" title="收盤價突破近 120 日價值區上緣 (VAH)，上方套牢清空">🏔️ 突破VAH壓力 <span class="strat-cnt" data-cnt="vah_break">-</span></button>
+        <!-- 籌碼法人 -->
+        <button type="button" class="strat-btn cat-chip" data-sig="foreign_buy" title="最新交易日外資買超張數 > 0">🏦 外資買超 <span class="strat-cnt" data-cnt="foreign_buy">-</span></button>
+        <button type="button" class="strat-btn cat-chip" data-sig="trust_buy" title="最新交易日投信買超張數 > 0（作帳/波段主力）">💎 投信買超 <span class="strat-cnt" data-cnt="trust_buy">-</span></button>
+        <button type="button" class="strat-btn cat-chip" data-sig="both_buy" title="外資與投信最新交易日同步買超（土洋合買）">🤝 土洋合買 <span class="strat-cnt" data-cnt="both_buy">-</span></button>
+        <!-- 低檔轉強 / 回測買點 -->
+        <button type="button" class="strat-btn cat-value" data-sig="kd_low_gc" title="K9 < 50 且 K9 > D9，股價在相對低檔剛翻多">🌱 KD低檔轉強 <span class="strat-cnt" data-cnt="kd_low_gc">-</span></button>
+        <button type="button" class="strat-btn cat-value" data-sig="ma20_pullback" title="均線多頭排列中，股價剛拉回月線附近（20日乖離率 0%～3.5%）">🔄 多頭回測月線 <span class="strat-cnt" data-cnt="ma20_pullback">-</span></button>
+      </div>
     </section>
 
     <section class="panel" id="filterPanel">
       <div class="panel-toggle" onclick="toggleControls()">
-        <span>篩選條件、雲端自選股與 Gemini AI 設定</span>
+        <span>市場範圍、搜尋、雲端自選股與 Gemini AI 設定</span>
         <span id="controlsArrow">收合 ▲</span>
       </div>
       <div class="controls-body" id="controlsBody">
@@ -482,12 +601,6 @@
           <label style="font-size:12.5px;color:var(--muted)">最低評分: <b id="minScoreVal">0</b>
             <input type="range" id="minScore" min="0" max="100" step="5" value="0" oninput="document.getElementById('minScoreVal').textContent=this.value;applyFilters()" />
           </label>
-          <div class="chip-group" id="signalChips">
-            <span class="chip" data-sig="ma_bull">均線多頭</span>
-            <span class="chip" data-sig="macd_bull">MACD多頭</span>
-            <span class="chip" data-sig="has_gap">向上跳空未補</span>
-            <span class="chip" data-sig="above_poc">站上POC</span>
-          </div>
         </div>
         <div class="row">
           <button class="btn btn-primary" onclick="toggleCurrentWatchlist()">⭐ 加入／移出目前標的</button>
@@ -684,13 +797,8 @@
         };
       });
 
-      document.querySelectorAll("#signalChips .chip").forEach(el => {
-        el.onclick = () => {
-          const k = el.dataset.sig;
-          if (state.signals.has(k)) state.signals.delete(k); else state.signals.add(k);
-          el.classList.toggle("active", state.signals.has(k));
-          applyFilters();
-        };
+      document.querySelectorAll("#signalChips .strat-btn").forEach(el => {
+        el.onclick = () => toggleSignal(el.dataset.sig);
       });
 
       document.querySelectorAll("#overlayChips .chip").forEach(el => {
@@ -966,23 +1074,81 @@
       applyFilters();
     }
 
+    const STRATEGY_RULES = {
+      ma_bull:       s => Boolean(s.ma_bull),
+      macd_bull:     s => Boolean(s.macd_bull),
+      has_gap:       s => Boolean(s.has_gap),
+      above_poc:     s => Boolean(s.above_poc),
+      macd_gc:       s => Boolean(s.macd_gc),
+      vol_surge:     s => (s.chg_pct ?? 0) >= 3 && (s.avg_vol5 ?? 0) > 0 && (s.vol_lots ?? 0) >= s.avg_vol5 * 1.8,
+      bb_break:      s => (s.bb_up ?? 0) > 0 && (s.close ?? 0) >= s.bb_up && (s.chg_pct ?? 0) > 0,
+      vah_break:     s => (s.vah ?? 0) > 0 && (s.close ?? 0) >= s.vah,
+      foreign_buy:   s => (s.foreign ?? 0) > 0,
+      trust_buy:     s => (s.trust ?? 0) > 0,
+      both_buy:      s => (s.foreign ?? 0) > 0 && (s.trust ?? 0) > 0,
+      kd_low_gc:     s => (s.k9 ?? 0) > 0 && s.k9 < 50 && s.k9 > (s.d9 ?? 100),
+      ma20_pullback: s => Boolean(s.ma_bull) && (s.bias20 ?? -99) >= 0 && s.bias20 <= 3.5,
+    };
+
+    function toggleSignal(sig) {
+      if (!STRATEGY_RULES[sig]) return;
+      if (state.signals.has(sig)) state.signals.delete(sig);
+      else state.signals.add(sig);
+      applyFilters();
+    }
+
+    function clearAllStrategies() {
+      if (!state.signals.size) return;
+      state.signals.clear();
+      applyFilters();
+    }
+
+    function syncStrategyUI() {
+      document.querySelectorAll("#signalChips .strat-btn").forEach(el => {
+        el.classList.toggle("active", state.signals.has(el.dataset.sig));
+      });
+      document.querySelectorAll("#kpiGrid .kpi-card[data-kpi-sig]").forEach(el => {
+        el.classList.toggle("kpi-active", state.signals.has(el.dataset.kpiSig));
+      });
+      const summaryEl = document.getElementById("activeStratSummary");
+      const clearBtn = document.getElementById("clearStratBtn");
+      if (state.signals.size > 0) {
+        summaryEl.innerHTML = `<b style="color:var(--accent)">已套用 ${state.signals.size} 個策略</b>`;
+        clearBtn.style.display = "";
+      } else {
+        summaryEl.textContent = "未套用策略（顯示全部）";
+        clearBtn.style.display = "none";
+      }
+    }
+
     function applyFilters() {
-      let arr = [...state.allStocks];
+      let baseArr = [...state.allStocks];
       if (state.scope === "watchlist") {
         const wlSet = new Set(state.watchlist);
-        arr = arr.filter(s => wlSet.has(s.code));
+        baseArr = baseArr.filter(s => wlSet.has(s.code));
       } else if (state.scope === "TWSE" || state.scope === "TPEx") {
-        arr = arr.filter(s => s.market === state.scope);
+        baseArr = baseArr.filter(s => s.market === state.scope);
       } else if (state.scope === "top200" || state.scope === "top500") {
         const lim = state.scope === "top200" ? 200 : 500;
-        arr = arr.sort((a, b) => b.avg_vol5 - a.avg_vol5).slice(0, lim);
+        baseArr = baseArr.sort((a, b) => b.avg_vol5 - a.avg_vol5).slice(0, lim);
       }
 
       const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      if (q) arr = arr.filter(s => s.code.toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
+      if (q) baseArr = baseArr.filter(s => s.code.toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
       const minScore = Number(document.getElementById("minScore").value || 0);
-      arr = arr.filter(s => s.score >= minScore);
-      state.signals.forEach(sig => { arr = arr.filter(s => Boolean(s[sig])); });
+      baseArr = baseArr.filter(s => s.score >= minScore);
+
+      // 即時計算每個策略在目前市場範圍內的符合檔數
+      Object.entries(STRATEGY_RULES).forEach(([sig, fn]) => {
+        const cntEl = document.querySelector(`[data-cnt="${sig}"]`);
+        if (cntEl) cntEl.textContent = baseArr.filter(fn).length;
+      });
+
+      let arr = baseArr;
+      state.signals.forEach(sig => {
+        const fn = STRATEGY_RULES[sig];
+        if (fn) arr = arr.filter(fn);
+      });
 
       arr.sort((a, b) => {
         const va = a[state.sortKey] ?? -999999999, vb = b[state.sortKey] ?? -999999999;
@@ -991,11 +1157,12 @@
       });
 
       state.filtered = arr;
+      syncStrategyUI();
       document.getElementById("kpiTotal").textContent = arr.length;
-      document.getElementById("kpiMa").textContent = arr.filter(s => s.ma_bull).length;
-      document.getElementById("kpiMacd").textContent = arr.filter(s => s.macd_bull).length;
-      document.getElementById("kpiGap").textContent = arr.filter(s => s.has_gap).length;
-      document.getElementById("kpiPoc").textContent = arr.filter(s => s.above_poc).length;
+      document.getElementById("kpiMa").textContent = baseArr.filter(STRATEGY_RULES.ma_bull).length;
+      document.getElementById("kpiMacd").textContent = baseArr.filter(STRATEGY_RULES.macd_bull).length;
+      document.getElementById("kpiGap").textContent = baseArr.filter(STRATEGY_RULES.has_gap).length;
+      document.getElementById("kpiPoc").textContent = baseArr.filter(STRATEGY_RULES.above_poc).length;
 
       renderTable(arr);
       document.getElementById("stockSelect").innerHTML = arr.slice(0, 300).map(s =>
