@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       min_avg_vol_lots:
-        description: "最小 5 日均量（張）"
+        description: "最小 5 日均量（張，0 代表全市場不限）"
         required: false
-        default: "300"
+        default: "0"
 
 permissions:
   contents: write
@@ -35,7 +35,7 @@ jobs:
 
       - name: Fetch TW stocks & compute technical indicators
         env:
-          MIN_AVG_VOL_LOTS: ${{ github.event.inputs.min_avg_vol_lots || '300' }}
+          MIN_AVG_VOL_LOTS: ${{ github.event.inputs.min_avg_vol_lots || '0' }}
         run: python scripts/update_data.py
 
       - name: Commit & push updated static data

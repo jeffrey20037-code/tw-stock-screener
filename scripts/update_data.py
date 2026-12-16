@@ -87,6 +87,8 @@ def fetch_isin_name_map() -> dict[str, dict[str, str]]:
                     continue
                 code, clean = m.group(1), m.group(2).strip()
                 sector = tds[4].strip() if len(tds) > 4 else ""
+                if not sector and (code.startswith("91") or clean.endswith("-DR")):
+                    sector = "存託憑證(TDR)"
                 if clean:
                     name_map[f"{code}{suffix}"] = {
                         "code": code,
@@ -608,7 +610,7 @@ def generate_demo_dataset() -> tuple[dict[str, pd.DataFrame], dict[str, dict[str
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--demo", action="store_true", help="產生範例資料以供本地測試")
-    parser.add_argument("--min-vol", type=float, default=float(os.environ.get("MIN_AVG_VOL_LOTS", "300")))
+    parser.add_argument("--min-vol", type=float, default=float(os.environ.get("MIN_AVG_VOL_LOTS", "0")))
     args = parser.parse_args()
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
