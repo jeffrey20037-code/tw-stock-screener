@@ -643,10 +643,10 @@
           <label style="font-size:12.5px;color:var(--muted)">最低評分: <b id="minScoreVal">0</b>
             <input type="range" id="minScore" min="0" max="100" step="5" value="0" oninput="document.getElementById('minScoreVal').textContent=this.value;applyFilters()" />
           </label>
-          <select id="minVolSelect" aria-label="最低5日均量" onchange="applyFilters()">
+          <select id="minVolSelect" aria-label="最低5日均量" onchange="localStorage.setItem('tw_min_vol', this.value);applyFilters()">
             <option value="0">均量：全部不限</option>
             <option value="100">5日均量 ≥ 100張</option>
-            <option value="300">5日均量 ≥ 300張</option>
+            <option value="300" selected>5日均量 ≥ 300張（預設）</option>
             <option value="1000">5日均量 ≥ 1000張</option>
           </select>
         </div>
@@ -828,6 +828,8 @@
       if (savedKey) document.getElementById("geminiKey").value = savedKey;
       const savedGh = localStorage.getItem("tw_github_token") || "";
       if (savedGh) document.getElementById("githubToken").value = savedGh;
+      const savedMinVol = localStorage.getItem("tw_min_vol");
+      document.getElementById("minVolSelect").value = savedMinVol !== null ? savedMinVol : "300";
 
       document.querySelectorAll("#rangeChips .chip").forEach(el => {
         el.classList.toggle("active", Number(el.dataset.bars) === state.bars);
@@ -1227,7 +1229,7 @@
       const minScore = Number(document.getElementById("minScore").value || 0);
       baseArr = baseArr.filter(s => s.score >= minScore);
       const minVol = Number((document.getElementById("minVolSelect") || {}).value || 0);
-      if (minVol > 0) baseArr = baseArr.filter(s => (s.avg_vol5 || 0) >= minVol);
+      if (minVol > 0 && state.scope !== "watchlist") baseArr = baseArr.filter(s => (s.avg_vol5 || 0) >= minVol);
 
       // 即時計算每個策略在目前市場範圍內的符合檔數
       Object.entries(STRATEGY_RULES).forEach(([sig, fn]) => {
