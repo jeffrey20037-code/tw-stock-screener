@@ -388,6 +388,7 @@
     }
     .subchart-pills::-webkit-scrollbar { display: none; }
     #mainChartBox { width: 100%; height: 420px; position: relative; }
+    .vp-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
     #subChartBox { width: 100%; height: 165px; position: relative; }
     .chart-hint { font-size: 11px; color: var(--muted); text-align: right; }
 
@@ -691,7 +692,7 @@
             <div class="chip-group" id="overlayChips">
               <span class="chip active" data-ov="ma">均線(5/10/20/60)</span>
               <span class="chip" data-ov="bb">布林通道</span>
-              <span class="chip active" data-ov="poc">POC/價值區</span>
+              <span class="chip active" data-ov="poc">量價圖(POC)</span>
               <span class="chip active" data-ov="gap">跳空缺口</span>
             </div>
             <div class="chip-group" id="rangeChips">
@@ -1287,11 +1288,105 @@
       document.getElementById("hudLine2").innerHTML = maParts.join("");
     }
 
+    let vpRafId = null;
+    function scheduleVpDraw() {
+      if (vpRafId) cancelAnimationFrame(vpRafId);
+      vpRafId = requestAnimationFrame(() => {
+        vpRafId = null;
+        drawVolumeProfile();
+      });
+    }
+
+    function drawVolumeProfile() {
+      const canvas = state.vpCanvas;
+      const mainBox = document.getElementById("mainChartBox");
+      if (!canvas || !mainBox) return;
+      const w = mainBox.clientWidth;
+      const h = mainBox.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (canvas.width !== tw || canvas.height !== th) {
+        canvas.width = tw;
+        canvas.height = th;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const d = state.currentChartData;
+      if (!state.overlays.has("poc") || !state.mainChart || !state.candleSeries || !d || !d.vp) return;
+      const { levels, volumes, poc, vah, val } = d.vp;
+      if (!levels || !volumes || !levels.length) return;
+
+      const maxVol = Math.max(...volumes, 1);
+      let priceScaleWidth = 58;
+      try {
+        const psW = state.mainChart.priceScale("right").width();
+        if (psW && psW > 10) priceScaleWidth = psW;
+      } catch (_) {}
+
+      const plotRight = Math.max(0, w - priceScaleWidth - 2);
+      const maxBarW = Math.min(Math.round(plotRight * (isMobile() ? 0.28 : 0.22)), 185);
+      if (maxBarW < 12) return;
+
+      // 找出距離 POC 最近的價位分箱
+      let pocIdx = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < levels.length; i++) {
+        const dist = Math.abs(levels[i] - poc);
+        if (dist < minDist) { minDist = dist; pocIdx = i; }
+      }
+
+      const isDark = state.theme !== "light";
+      const vaFill = isDark ? "rgba(56, 189, 248, 0.34)" : "rgba(2, 132, 199, 0.28)";
+      const outFill = isDark ? "rgba(148, 163, 184, 0.20)" : "rgba(100, 116, 139, 0.20)";
+      const pocFill = "rgba(255, 152, 0, 0.72)";
+      const pocStroke = "rgba(255, 183, 77, 0.95)";
+
+      const coords = levels.map(p => state.candleSeries.priceToCoordinate(p));
+      let stepPx = 6;
+      for (let i = 1; i < coords.length; i++) {
+        if (coords[i] !== null && coords[i - 1] !== null) {
+          const diff = Math.abs(coords[i] - coords[i - 1]);
+          if (diff > 0.5) { stepPx = diff; break; }
+        }
+      }
+      const barH = Math.max(2, Math.min(18, stepPx - 1));
+
+      for (let i = 0; i < levels.length; i++) {
+        const y = coords[i];
+        if (y === null || y < -barH || y > h + barH) continue;
+        const vol = volumes[i] || 0;
+        if (vol <= 0) continue;
+        const barW = Math.max(2, (vol / maxVol) * maxBarW);
+        const x = plotRight - barW;
+        const p = levels[i];
+
+        if (i === pocIdx) {
+          ctx.fillStyle = pocFill;
+          ctx.fillRect(x, y - barH / 2, barW, barH);
+          ctx.strokeStyle = pocStroke;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y - barH / 2 + 0.5, Math.max(1, barW - 1), Math.max(1, barH - 1));
+        } else if (val !== undefined && vah !== undefined && p >= val && p <= vah) {
+          ctx.fillStyle = vaFill;
+          ctx.fillRect(x, y - barH / 2, barW, barH);
+        } else {
+          ctx.fillStyle = outFill;
+          ctx.fillRect(x, y - barH / 2, barW, barH);
+        }
+      }
+    }
+
     function applyVisibleRange() {
       if (!state.mainChart || !state.currentChartData) return;
       const total = state.currentChartData.dates.length;
       const from = Math.max(0, total - state.bars);
       state.mainChart.timeScale().setVisibleLogicalRange({ from, to: total + 2 });
+      scheduleVpDraw();
     }
 
     function resizeCharts() {
@@ -1303,6 +1398,7 @@
       if (state.subChart && subBox.clientWidth > 0) {
         state.subChart.applyOptions({ width: subBox.clientWidth, height: subBox.clientHeight });
       }
+      scheduleVpDraw();
     }
 
     function buildCharts(d) {
@@ -1313,6 +1409,8 @@
 
       if (state.mainChart) { state.mainChart.remove(); state.mainChart = null; }
       if (state.subChart) { state.subChart.remove(); state.subChart = null; }
+      if (state.vpCanvas && state.vpCanvas.parentNode) { state.vpCanvas.remove(); state.vpCanvas = null; }
+      state.candleSeries = null;
 
       const isDark = state.theme !== "light";
       const textCol = isDark ? "#cbd5e1" : "#334155";
@@ -1388,6 +1486,11 @@
         candleSeries.createPriceLine({ price: g.gap_high, color: "#fde047", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: `缺口+${g.gap_pct}%` });
       }
 
+      // 疊加右側分價量表（Volume Profile）透明畫布
+      const vpCanvas = document.createElement("canvas");
+      vpCanvas.className = "vp-overlay";
+      mainBox.appendChild(vpCanvas);
+
       // 副圖繪製
       const subNote = document.getElementById("subchartNote");
       subNote.textContent = "滑鼠滾輪／雙指捏合縮放・拖曳平移・長按查價";
@@ -1434,15 +1537,16 @@
           color: (rawArr[i] ?? 0) >= 0 ? "rgba(239,83,80,0.85)" : "rgba(38,166,154,0.85)",
         })));
         if (validCount === 0) {
-          subNote.textContent = "籌碼資料將於下次 14:35 排程起每日自動累積（單位：張）";
+          subNote.textContent = "籌碼資料將於下次 15:25 排程起每日自動累積（單位：張）";
         } else {
           subNote.textContent = `已累積 ${validCount} 個交易日法人籌碼（紅買綠賣，單位：張）`;
         }
       }
 
-      // 雙圖時間軸 60fps 同步
+      // 雙圖時間軸 60fps 同步 + 量價圖即時重繪
       let syncing = false;
       mainChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+        scheduleVpDraw();
         if (syncing || !range) return;
         syncing = true;
         subChart.timeScale().setVisibleLogicalRange(range);
@@ -1453,6 +1557,7 @@
         syncing = true;
         mainChart.timeScale().setVisibleLogicalRange(range);
         syncing = false;
+        scheduleVpDraw();
       });
 
       // 籌碼K線風：即時十字查價 HUD
@@ -1466,8 +1571,11 @@
 
       state.mainChart = mainChart;
       state.subChart = subChart;
+      state.candleSeries = candleSeries;
+      state.vpCanvas = vpCanvas;
       applyVisibleRange();
       updateHudByIndex(d, d.dates.length - 1);
+      setTimeout(scheduleVpDraw, 60);
     }
 
     function toggleFullscreen() {
