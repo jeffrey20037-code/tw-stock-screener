@@ -511,8 +511,10 @@
         </div>
         <div class="row">
           <input type="password" id="githubToken" placeholder="GitHub Token（選填：填入後點「☁️ 存到 GitHub」即可跨裝置同步自選股）" style="flex:1;min-width:200px" onchange="localStorage.setItem('tw_github_token', this.value.trim())" />
+          <button class="btn" id="ghTriggerBtn" onclick="triggerDailyUpdate()">🔄 手動觸發今日更新</button>
           <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="font-size:12px;color:var(--accent)">建立單倉庫 Token</a>
         </div>
+        <div id="ghTriggerStatus" style="font-size:12px;color:var(--muted)"></div>
       </div>
     </section>
 
@@ -893,6 +895,44 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "☁️ 存到 GitHub";
+      }
+    }
+
+    async function triggerDailyUpdate() {
+      const el = document.getElementById("ghTriggerStatus");
+      const btn = document.getElementById("ghTriggerBtn");
+      const token = (document.getElementById("githubToken").value || localStorage.getItem("tw_github_token") || "").trim();
+      const actionsUrl = `https://github.com/${GH_REPO}/actions/workflows/daily_update.yml`;
+      if (!token) {
+        el.innerHTML = `⚠️ 請先貼上 <b>GitHub Token</b>（需含 <code>Actions: Read and write</code> 權限），或直接前往 <a href="${actionsUrl}" target="_blank" style="color:var(--accent)">GitHub Actions 頁面點 Run workflow</a>。`;
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "⏳ 觸發中...";
+      el.textContent = "";
+      try {
+        const resp = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/daily_update.yml/dispatches`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ref: "main" }),
+        });
+        if (resp.status === 204) {
+          el.innerHTML = `✅ 已成功觸發今日盤後更新！約 4～6 分鐘完成，可點此 <a href="${actionsUrl}" target="_blank" style="color:var(--accent)">查看執行進度</a>，完成後重整頁面即可。`;
+        } else if (resp.status === 403) {
+          el.innerHTML = `⚠️ 此 Token 尚未勾選 <b>Actions: Read and write</b> 權限。請到 <a href="https://github.com/settings/personal-access-tokens" target="_blank" style="color:var(--accent)">Token 設定</a>補勾 Actions 權限，或直接前往 <a href="${actionsUrl}" target="_blank" style="color:var(--accent)">GitHub Actions 手動點 Run workflow</a>。`;
+        } else {
+          const errJson = await resp.json().catch(() => ({}));
+          throw new Error(errJson?.message || `HTTP ${resp.status}`);
+        }
+      } catch (err) {
+        el.textContent = `❌ 觸發失敗：${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔄 手動觸發今日更新";
       }
     }
 
