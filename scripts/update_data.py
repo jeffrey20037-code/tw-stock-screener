@@ -62,10 +62,13 @@ def _extract_tpex_name(item: dict[str, Any]) -> str:
 
 
 def fetch_isin_name_map() -> dict[str, dict[str, str]]:
-    """從證交所官方 ISIN 清單抓取全部上市（strMode=2）與上櫃（strMode=4）中文名稱。"""
+    """從證交所官方 ISIN 清單抓取全部上市（strMode=2）與上櫃（strMode=4）中文名稱與產業族群。"""
     name_map: dict[str, dict[str, str]] = {}
     headers = {"User-Agent": "Mozilla/5.0"}
-    pattern = re.compile(r"<td[^>]*>\s*([1-9]\d{3})[ \t\u3000]+([^<\r\n]+?)\s*</td>")
+    row_re = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
+    td_re = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
+    tag_re = re.compile(r"<[^>]+>")
+    code_name_re = re.compile(r"^([1-9]\d{3})[ \t\u3000]+(.+)$")
     for mode, market, suffix in ((2, "TWSE", ".TW"), (4, "TPEx", ".TWO")):
         try:
             resp = requests.get(
@@ -75,17 +78,29 @@ def fetch_isin_name_map() -> dict[str, dict[str, str]]:
             )
             resp.encoding = "big5"
             text = _html.unescape(resp.text)
-            for code, raw_name in pattern.findall(text):
-                clean = raw_name.strip()
+            for row_html in row_re.findall(text):
+                tds = [tag_re.sub("", c).strip() for c in td_re.findall(row_html)]
+                if len(tds) < 5:
+                    continue
+                m = code_name_re.match(tds[0])
+                if not m:
+                    continue
+                code, clean = m.group(1), m.group(2).strip()
+                sector = tds[4].strip() if len(tds) > 4 else ""
                 if clean:
-                    name_map[f"{code}{suffix}"] = {"code": code, "name": clean, "market": market}
+                    name_map[f"{code}{suffix}"] = {
+                        "code": code,
+                        "name": clean,
+                        "market": market,
+                        "sector": sector,
+                    }
         except Exception as e:
             print(f"[WARN] ISIN ({market}) failed: {e}")
     return name_map
 
 
 def fetch_tw_universe() -> tuple[list[str], dict[str, dict[str, str]]]:
-    """整合證交所 ISIN、TWSE 與 TPEx Open API 取得完整上市櫃普通股清單與中文名稱。"""
+    """整合證交所 ISIN、TWSE 與 TPEx Open API 取得完整上市櫃普通股清單、中文名稱與產業族群。"""
     meta_map = fetch_isin_name_map()
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
@@ -104,8 +119,9 @@ def fetch_tw_universe() -> tuple[list[str], dict[str, dict[str, str]]]:
             code = str(item.get("Code", "")).strip()
             if COMMON_STOCK_RE.match(code):
                 t = f"{code}.TW"
-                name = str(item.get("Name", "")).strip() or meta_map.get(t, {}).get("name", "")
-                meta_map[t] = {"code": code, "name": name, "market": "TWSE"}
+                prev = meta_map.get(t, {})
+                name = str(item.get("Name", "")).strip() or prev.get("name", "")
+                meta_map[t] = {"code": code, "name": name, "market": "TWSE", "sector": prev.get("sector", "")}
     except Exception as e:
         print(f"[WARN] TWSE API failed: {e}")
 
@@ -121,13 +137,14 @@ def fetch_tw_universe() -> tuple[list[str], dict[str, dict[str, str]]]:
             code = str(item.get("SecuritiesCompanyCode", "")).strip()
             if COMMON_STOCK_RE.match(code):
                 t = f"{code}.TWO"
-                name = _extract_tpex_name(item) or meta_map.get(t, {}).get("name", "")
-                meta_map[t] = {"code": code, "name": name, "market": "TPEx"}
+                prev = meta_map.get(t, {})
+                name = _extract_tpex_name(item) or prev.get("name", "")
+                meta_map[t] = {"code": code, "name": name, "market": "TPEx", "sector": prev.get("sector", "")}
     except Exception as e:
         print(f"[WARN] TPEx API failed (ISIN names preserved): {e}")
 
     tickers = sorted(meta_map.keys())
-    print(f"[INFO] Universe size: {len(tickers)} stocks (named: {sum(1 for v in meta_map.values() if v.get('name'))})")
+    print(f"[INFO] Universe size: {len(tickers)} stocks (named: {sum(1 for v in meta_map.values() if v.get('name'))}, sectored: {sum(1 for v in meta_map.values() if v.get('sector'))})")
     return tickers, meta_map
 
 
@@ -482,6 +499,7 @@ def analyze_stock(
         "code": code,
         "name": meta.get("name", ""),
         "market": meta.get("market", "TPEx" if ticker.endswith(".TWO") else "TWSE"),
+        "sector": meta.get("sector", ""),
         "ticker": ticker,
         "close": round(close_v, 2),
         "chg_pct": round(chg_pct, 2),

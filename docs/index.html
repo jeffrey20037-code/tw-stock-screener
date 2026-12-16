@@ -189,6 +189,32 @@
     .strat-btn.cat-value.active { background: #10b981; border-color: #10b981; color: #052e16; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35); }
     .strat-btn.active .strat-cnt { background: rgba(0, 0, 0, 0.22); color: inherit; }
     .strat-btn.active::before { content: "✓"; font-weight: 900; }
+    .sector-tag {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      cursor: pointer;
+      white-space: nowrap;
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    [data-theme="light"] .sector-tag { color: #0369a1; background: rgba(2, 132, 199, 0.12); border-color: rgba(2, 132, 199, 0.35); }
+    .sector-tag:hover, .sector-tag.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+    #sectorSelect {
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.10);
+      color: var(--text);
+      max-width: 190px;
+    }
 
     .panel {
       background: var(--surface);
@@ -556,6 +582,9 @@
       <div class="strategy-head">
         <div class="strategy-title">🎯 實戰選股策略 <span style="font-size:11.5px;font-weight:500;color:var(--muted)">（可複選疊加）</span></div>
         <div class="strategy-actions">
+          <select id="sectorSelect" aria-label="產業族群篩選" onchange="setSector(this.value)">
+            <option value="">🏷️ 全部族群</option>
+          </select>
           <span id="activeStratSummary">未套用策略（顯示全部）</span>
           <button class="strategy-clear" id="clearStratBtn" style="display:none" onclick="clearAllStrategies()">✕ 清除全部</button>
         </div>
@@ -598,7 +627,7 @@
           </div>
         </div>
         <div class="row">
-          <input type="text" id="searchInput" placeholder="搜尋代號或名稱（如 2330、台積電）" style="flex:1;min-width:170px" oninput="applyFilters()" />
+          <input type="text" id="searchInput" placeholder="搜尋代號、名稱或族群（如 2330、台積電、半導體）" style="flex:1;min-width:170px" oninput="applyFilters()" />
           <label style="font-size:12.5px;color:var(--muted)">最低評分: <b id="minScoreVal">0</b>
             <input type="range" id="minScore" min="0" max="100" step="5" value="0" oninput="document.getElementById('minScoreVal').textContent=this.value;applyFilters()" />
           </label>
@@ -756,6 +785,7 @@
       chartCache: {},
       currentChartData: null,
       scope: "all",
+      sector: "",
       signals: new Set(),
       overlays: new Set(["ma", "poc", "gap"]),
       subchart: "vol",
@@ -1098,9 +1128,38 @@
       applyFilters();
     }
 
+    function populateSectorOptions() {
+      const counts = {};
+      state.allStocks.forEach(s => {
+        if (s.sector) counts[s.sector] = (counts[s.sector] || 0) + 1;
+      });
+      const sel = document.getElementById("sectorSelect");
+      if (!sel) return;
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      sel.innerHTML = `<option value="">🏷️ 全部族群 (${state.allStocks.length})</option>` +
+        entries.map(([sec, cnt]) => `<option value="${sec}">${sec} (${cnt})</option>`).join("");
+      sel.value = state.sector || "";
+    }
+
+    function setSector(sec) {
+      state.sector = sec || "";
+      const sel = document.getElementById("sectorSelect");
+      if (sel) sel.value = state.sector;
+      applyFilters();
+    }
+
+    function toggleSector(sec) {
+      if (!sec) return;
+      setSector(state.sector === sec ? "" : sec);
+      if (isMobile() || state.layout === "tab") setActiveTab("list");
+    }
+
     function clearAllStrategies() {
-      if (!state.signals.size) return;
+      if (!state.signals.size && !state.sector) return;
       state.signals.clear();
+      state.sector = "";
+      const sel = document.getElementById("sectorSelect");
+      if (sel) sel.value = "";
       applyFilters();
     }
 
@@ -1113,8 +1172,11 @@
       });
       const summaryEl = document.getElementById("activeStratSummary");
       const clearBtn = document.getElementById("clearStratBtn");
-      if (state.signals.size > 0) {
-        summaryEl.innerHTML = `<b style="color:var(--accent)">已套用 ${state.signals.size} 個策略</b>`;
+      const parts = [];
+      if (state.sector) parts.push(`族群「${state.sector}」`);
+      if (state.signals.size > 0) parts.push(`${state.signals.size} 個策略`);
+      if (parts.length > 0) {
+        summaryEl.innerHTML = `<b style="color:var(--accent)">已套用 ${parts.join(" ＋ ")}</b>`;
         clearBtn.style.display = "";
       } else {
         summaryEl.textContent = "未套用策略（顯示全部）";
@@ -1134,8 +1196,16 @@
         baseArr = baseArr.sort((a, b) => b.avg_vol5 - a.avg_vol5).slice(0, lim);
       }
 
+      if (state.sector) {
+        baseArr = baseArr.filter(s => s.sector === state.sector);
+      }
+
       const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      if (q) baseArr = baseArr.filter(s => s.code.toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
+      if (q) baseArr = baseArr.filter(s =>
+        s.code.toLowerCase().includes(q) ||
+        (s.name || "").toLowerCase().includes(q) ||
+        (s.sector || "").toLowerCase().includes(q)
+      );
       const minScore = Number(document.getElementById("minScore").value || 0);
       baseArr = baseArr.filter(s => s.score >= minScore);
 
@@ -1167,7 +1237,7 @@
 
       renderTable(arr);
       document.getElementById("stockSelect").innerHTML = arr.slice(0, 300).map(s =>
-        `<option value="${s.code}" ${s.code === state.selectedCode ? "selected" : ""}>${s.code} ${s.name}</option>`
+        `<option value="${s.code}" ${s.code === state.selectedCode ? "selected" : ""}>${s.code} ${s.name}${s.sector ? " · " + s.sector : ""}</option>`
       ).join("");
 
       if (arr.length && !arr.some(s => s.code === state.selectedCode)) {
@@ -1190,9 +1260,13 @@
         const cls = s.chg_pct >= 0 ? "up" : "down";
         const star = wlSet.has(s.code) ? "⭐ " : "";
         const sel = s.code === state.selectedCode ? " selected" : "";
+        const secActive = state.sector && state.sector === s.sector ? " active" : "";
+        const secHtml = s.sector
+          ? `<span class="sector-tag${secActive}" title="點此篩選「${s.sector}」同族群股票" onclick="event.stopPropagation();toggleSector('${s.sector}')">${s.sector}</span>`
+          : "";
         return `<tr class="stock-row${sel}" onclick="selectStock('${s.code}', true)">
           <td><b>${star}${s.code}</b></td>
-          <td>${s.name || ""}</td>
+          <td>${s.name || ""}${secHtml}</td>
           <td>${s.close}</td>
           <td class="${cls}">${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%</td>
           <td class="full-col" ${disp}>${s.avg_vol5.toLocaleString()}</td>
@@ -1210,8 +1284,13 @@
       const cls = s.chg_pct >= 0 ? "up" : "down";
       const inWl = state.watchlist.includes(s.code);
       document.getElementById("wlQuickBtn").textContent = inWl ? "⭐ 已自選" : "☆ 加自選";
+      const secActive = state.sector && state.sector === s.sector ? " active" : "";
+      const secTag = s.sector
+        ? `<span class="sector-tag${secActive}" style="font-size:11.5px;padding:2px 8px" title="點此看「${s.sector}」同族群股票" onclick="toggleSector('${s.sector}')">🏷️ ${s.sector}</span>`
+        : "";
       document.getElementById("quoteMain").innerHTML =
         `<span class="quote-name">${s.code} ${s.name}</span>` +
+        secTag +
         `<span class="quote-price ${cls}">${s.close}</span>` +
         `<span class="quote-chg ${cls}">${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%</span>` +
         `<span class="score-badge">評分 ${s.score}</span>`;
@@ -1647,7 +1726,7 @@
           : "";
         const prompt =
           `你是一位專業台股技術與籌碼分析師，請用繁體中文針對以下真實行情數據進行結構化 K 線解析（450~650字）：\n\n` +
-          `【標的】${s.code} ${s.name}（${s.market}）收盤 ${s.close} (${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%)｜今日量 ${s.vol_lots} 張｜5日均量 ${s.avg_vol5} 張\n` +
+          `【標的】${s.code} ${s.name}（${s.market}${s.sector ? "｜族群：" + s.sector : ""}）收盤 ${s.close} (${s.chg_pct > 0 ? "+" : ""}${s.chg_pct}%)｜今日量 ${s.vol_lots} 張｜5日均量 ${s.avg_vol5} 張\n` +
           `【均線與布林】MA5=${s.ma5}、MA10=${s.ma10}、MA20=${s.ma20}、MA60=${s.ma60}（月線乖離 ${s.bias20}%）｜布林上軌=${s.bb_up} 中軌=${s.bb_mid} 下軌=${s.bb_low}\n` +
           `【動能指標】MACD DIF=${s.macd_dif} OSC=${s.macd_osc}｜KD(9,3,3) K9=${s.k9} D9=${s.d9}｜RSI6=${s.rsi6} RSI14=${s.rsi14}\n` +
           chipLine +
@@ -1681,6 +1760,7 @@
         if (!resp.ok) throw new Error("尚未產生盤後資料，請先執行 GitHub Actions 排程");
         const data = await resp.json();
         state.allStocks = data.stocks || [];
+        populateSectorOptions();
         document.getElementById("heroSub").textContent =
           `交易日：${data.trade_date || "-"}｜已載入 ${data.total_loaded} 檔（達均量 ${data.total_qualified} 檔）｜更新：${data.updated_at}`;
         await loadWatchlistFromGitHub(false);
