@@ -14,6 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0b1120;
       --surface: #111827;
       --surface-2: #1a2234;
@@ -27,6 +28,7 @@
       --down: #26a69a;
     }
     html[data-theme="indigo"] {
+      color-scheme: dark;
       --bg: #080c1d;
       --surface: #111834;
       --surface-2: #192347;
@@ -38,6 +40,7 @@
       --hero-grad: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
     }
     html[data-theme="light"] {
+      color-scheme: light;
       --bg: #f1f5f9;
       --surface: #ffffff;
       --surface-2: #f8fafc;
@@ -210,10 +213,19 @@
       font-size: 12px;
       font-weight: 700;
       border-radius: 999px;
-      border: 1.5px solid rgba(56, 189, 248, 0.55);
-      background: rgba(56, 189, 248, 0.10);
-      color: var(--text);
+      border: 1.5px solid #38bdf8;
+      background-color: #0f2537;
+      color: #f3f4f6;
       max-width: 190px;
+    }
+    html[data-theme="light"] #sectorSelect {
+      background-color: #e0f2fe;
+      color: #0f172a;
+      border-color: #0284c7;
+    }
+    select option {
+      background-color: var(--surface);
+      color: var(--text);
     }
 
     .panel {
