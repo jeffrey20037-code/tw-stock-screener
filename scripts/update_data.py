@@ -203,40 +203,68 @@ def fetch_daily_institutional_chips() -> tuple[str, dict[str, dict[str, int]]]:
     except Exception as e:
         print(f"[WARN] TWSE T86 chips failed: {e}")
 
-    # 2. 上櫃 TPEx tpex_3insti_daily_trading
+    # 2. 上櫃 TPEx 三大法人（優先使用官網 dailyTrade JSON，失敗再退回 OpenAPI）
     tpex_count = 0
-    try:
-        r = requests.get(
-            "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading",
-            headers={**headers, "Referer": "https://www.tpex.org.tw/"},
-            timeout=25,
-        )
-        r.raise_for_status()
-        for item in r.json():
-            code = str(item.get("SecuritiesCompanyCode", "")).strip()
-            if not COMMON_STOCK_RE.match(code):
-                continue
-            if not trade_date:
-                roc = str(item.get("Date", "")).strip()
-                if len(roc) == 7 and roc.isdigit():
-                    yr = int(roc[:3]) + 1911
-                    trade_date = f"{yr}-{roc[3:5]}-{roc[5:7]}"
+    if trade_date:
+        try:
+            slash_date = trade_date.replace("-", "/")
+            r = requests.get(
+                f"https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date={slash_date}&response=json",
+                headers={**headers, "Referer": "https://www.tpex.org.tw/"},
+                timeout=25,
+            )
+            r.raise_for_status()
+            tables = r.json().get("tables") or []
+            rows = tables[0].get("data", []) if tables else []
+            for row in rows:
+                if not row or len(row) < 23:
+                    continue
+                code = str(row[0]).strip()
+                if not COMMON_STOCK_RE.match(code):
+                    continue
+                chips[code] = {
+                    "f": int(round(_parse_int(row[10]) / 1000.0)),
+                    "t": int(round(_parse_int(row[13]) / 1000.0)),
+                    "d": int(round(_parse_int(row[22]) / 1000.0)),
+                }
+                tpex_count += 1
+            print(f"[INFO] TPEx dailyTrade chips loaded: {tpex_count} stocks (date={trade_date})")
+        except Exception as e:
+            print(f"[WARN] TPEx dailyTrade chips failed: {e}")
 
-            def _pick_net(keys: tuple[str, ...]) -> int:
-                for k_name, v in item.items():
-                    kl = k_name.strip().lower().replace(" ", "")
-                    if all(sub in kl for sub in keys):
-                        return int(round(_parse_int(v) / 1000.0))
-                return 0
+    if tpex_count == 0:
+        try:
+            r = requests.get(
+                "https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading",
+                headers={**headers, "Referer": "https://www.tpex.org.tw/"},
+                timeout=25,
+            )
+            r.raise_for_status()
+            for item in r.json():
+                code = str(item.get("SecuritiesCompanyCode", "")).strip()
+                if not COMMON_STOCK_RE.match(code):
+                    continue
+                if not trade_date:
+                    roc = str(item.get("Date", "")).strip()
+                    if len(roc) == 7 and roc.isdigit():
+                        yr = int(roc[:3]) + 1911
+                        trade_date = f"{yr}-{roc[3:5]}-{roc[5:7]}"
 
-            f_lots = _pick_net(("foreign", "diff")) or _pick_net(("foreign", "net"))
-            t_lots = _pick_net(("trust", "diff")) or _pick_net(("trust", "net"))
-            d_lots = _pick_net(("dealer", "diff")) or _pick_net(("dealer", "net"))
-            chips[code] = {"f": f_lots, "t": t_lots, "d": d_lots}
-            tpex_count += 1
-        print(f"[INFO] TPEx chips loaded: {tpex_count} stocks")
-    except Exception as e:
-        print(f"[WARN] TPEx chips failed: {e}")
+                def _pick_net(keys: tuple[str, ...]) -> int:
+                    for k_name, v in item.items():
+                        kl = k_name.strip().lower().replace(" ", "")
+                        if all(sub in kl for sub in keys):
+                            return int(round(_parse_int(v) / 1000.0))
+                    return 0
+
+                f_lots = _pick_net(("foreign", "diff")) or _pick_net(("foreign", "net"))
+                t_lots = _pick_net(("trust", "diff")) or _pick_net(("trust", "net"))
+                d_lots = _pick_net(("dealer", "diff")) or _pick_net(("dealer", "net"))
+                chips[code] = {"f": f_lots, "t": t_lots, "d": d_lots}
+                tpex_count += 1
+            print(f"[INFO] TPEx OpenAPI chips loaded: {tpex_count} stocks")
+        except Exception as e:
+            print(f"[WARN] TPEx OpenAPI chips failed: {e}")
 
     return trade_date, chips
 
